@@ -1,0 +1,8 @@
+# GitHub OAuth App credentials.
+# Create an OAuth App at https://github.com/settings/developers
+# Callback URL for local development:
+#   http://localhost:4321/api/callback
+#
+# Copy this file to .dev.vars and fill in the values.
+GITHUB_CLIENT_ID=your_client_id
+GITHUB_CLIENT_SECRET=your_client_secret

@@ -1,0 +1,51 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import TemplateForm from "../../components/TemplateForm";
+import { GitHubApiError, fetchViewerProjects } from "../../lib/github";
+import { getSession } from "../../lib/session";
+import type { ProjectSummary } from "../../lib/types";
+
+export const prerender = false;
+
+const session = await getSession(Astro.request);
+if (!session) {
+  return Astro.redirect(`/api/auth?next=${encodeURIComponent("/templates/new")}`);
+}
+
+let projects: ProjectSummary[] = [];
+let loadError: string | null = null;
+
+try {
+  projects = await fetchViewerProjects(session.token);
+} catch (error) {
+  if (error instanceof GitHubApiError) {
+    loadError =
+      error.kind === "forbidden"
+        ? "プロジェクト一覧を取得できませんでした。GitHub の OAuth App で project スコープが許可されているか確認してください。"
+        : error.message;
+  } else {
+    loadError = "プロジェクト一覧の取得に失敗しました";
+    console.error("Failed to load projects", error);
+  }
+}
+---
+
+<BaseLayout title="テンプレートを登録" viewer={session.viewer}>
+  <div class="page-header">
+    <div>
+      <h1>テンプレートを登録</h1>
+      <p>既存の GitHub Projects v2 を雛形として保存します。</p>
+    </div>
+  </div>
+
+  {loadError ? (
+    <>
+      <div class="alert alert-error">{loadError}</div>
+      <p>
+        <a class="btn" href="/templates/new">再読み込み</a>
+      </p>
+    </>
+  ) : (
+    <TemplateForm client:load projects={projects} />
+  )}
+</BaseLayout>

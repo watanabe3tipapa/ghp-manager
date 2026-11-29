@@ -1,0 +1,84 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getSession, SESSION_TTL_SECONDS } from "../lib/session";
+
+export const prerender = false;
+
+const session = await getSession(Astro.request);
+if (!session) {
+  return Astro.redirect(`/api/auth?next=${encodeURIComponent("/settings")}`);
+}
+
+const createdAt = new Intl.DateTimeFormat("ja-JP", {
+  dateStyle: "medium",
+  timeStyle: "short",
+}).format(new Date(session.createdAt));
+
+const sessionDays = Math.round(SESSION_TTL_SECONDS / (60 * 60 * 24));
+---
+
+<BaseLayout title="設定" viewer={session.viewer}>
+  <div class="page-header">
+    <div>
+      <h1>設定</h1>
+      <p>アカウントとセッションの情報です。</p>
+    </div>
+  </div>
+
+  <section class="card" style="margin-bottom: 1.25rem;">
+    <dl class="definition-list">
+      <div>
+        <dt>GitHub アカウント</dt>
+        <dd>
+          <a href={`https://github.com/${session.viewer.login}`} target="_blank" rel="noreferrer">
+            @{session.viewer.login}
+          </a>
+          {session.viewer.name ? `（${session.viewer.name}）` : ""}
+        </dd>
+      </div>
+      <div>
+        <dt>ユーザー ID</dt>
+        <dd><code>{session.viewer.id}</code></dd>
+      </div>
+      <div>
+        <dt>ログイン日時</dt>
+        <dd>{createdAt}</dd>
+      </div>
+      <div>
+        <dt>セッション</dt>
+        <dd>
+          サーバー側の Cloudflare KV に保存されています（有効期限 {sessionDays} 日）。
+          ブラウザには HttpOnly Cookie のセッション ID だけが渡り、GitHub の
+          アクセストークンは公開されません。
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="card" style="margin-bottom: 1.25rem;">
+    <div class="form">
+      <div>
+        <h2 style="font-size: 1rem; margin-bottom: 0.35rem;">権限</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">
+          このツールは <code>read:user</code> と <code>project</code> スコープを
+          要求します。不要になったら
+          <a href="https://github.com/settings/applications" target="_blank" rel="noreferrer">
+            GitHub の Authorized OAuth Apps
+          </a>
+          からアクセスを取り消せます。
+        </p>
+      </div>
+
+      <div class="form-actions" style="justify-content: flex-start;">
+        <form method="post" action="/api/logout">
+          <button type="submit" class="btn btn-danger">ログアウト</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <p style="color: var(--text-muted); font-size: 0.85rem;">
+    テンプレートの登録内容は Cloudflare KV の <code>templates:&lt;user id&gt;</code>{" "}
+    に保存されます。GitHub 上のプロジェクト自体は変更・削除しません。
+  </p>
+</BaseLayout>

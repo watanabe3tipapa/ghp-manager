@@ -1,0 +1,98 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Dashboard from "../components/Dashboard";
+import { isOAuthConfigured } from "../lib/env";
+import { getSession } from "../lib/session";
+import { listTemplates } from "../lib/templates";
+
+export const prerender = false;
+
+const session = await getSession(Astro.request);
+const templates = session ? await listTemplates(session.viewer.id) : [];
+const configured = isOAuthConfigured();
+
+const oauthError = Astro.url.searchParams.get("error");
+const errorMessage =
+  oauthError === "access_denied"
+    ? "GitHub での認可がキャンセルされました。"
+    : oauthError
+      ? "ログイン処理でエラーが発生しました。もう一度お試しください。"
+      : null;
+---
+
+<BaseLayout title="ghp-manager" viewer={session?.viewer ?? null}>
+  {
+    session ? (
+      <Dashboard
+        client:load
+        viewer={session.viewer}
+        initialTemplates={templates}
+      />
+    ) : (
+      <section class="hero">
+        <div>
+          <h1>Projects の雛形を、ワンクリックで。</h1>
+          <p>
+            GitHub Projects v2 の「完璧な雛形」を登録しておき、必要なときに
+            新しいプロジェクトとして複製する個人用ツールです。Views・カスタム
+            フィールド・Draft Issue までまとめて複製できます。
+          </p>
+        </div>
+
+        {errorMessage && <div class="alert alert-error">{errorMessage}</div>}
+
+        {!configured && (
+          <div class="alert alert-info">
+            <strong>初回設定が必要です。</strong>{" "}
+            <code>GITHUB_CLIENT_ID</code> と <code>GITHUB_CLIENT_SECRET</code>{" "}
+            を <code>.dev.vars</code>（本番は <code>wrangler secret</code>）に設定してください。
+            手順は README を参照してください。
+          </div>
+        )}
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/api/auth">GitHub でログイン</a>
+          <a
+            class="btn"
+            href="https://github.com/settings/developers"
+            target="_blank"
+            rel="noreferrer"
+          >
+            OAuth App を確認 ↗
+          </a>
+        </div>
+
+        <div class="steps">
+          <article class="step">
+            <span class="step-number">1</span>
+            <h2>雛形を登録</h2>
+            <p>
+              GitHub 上でテンプレート用のプロジェクトを 1 つ作り、このツールに
+              登録します。
+            </p>
+          </article>
+          <article class="step">
+            <span class="step-number">2</span>
+            <h2>複製する</h2>
+            <p>
+              一覧からテンプレートを選び、新しい名前を入れるだけで
+              <code>copyProjectV2</code> を実行します。
+            </p>
+          </article>
+          <article class="step">
+            <span class="step-number">3</span>
+            <h2>そのまま使う</h2>
+            <p>
+              Views・カスタムフィールド・Draft Issue が揃った状態で
+              GitHub のプロジェクトが生成されます。
+            </p>
+          </article>
+        </div>
+
+        <p style="color: var(--text-muted); font-size: 0.85rem;">
+          アクセストークンはサーバー側の KV に保存され、ブラウザには公開されません。
+        </p>
+      </section>
+    )
+  }
+</BaseLayout>
