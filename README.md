@@ -104,13 +104,15 @@ npm run deploy
 
 ## データ構造
 
-KV キーは 2 種類です。
+KV キーは 3 種類です。
 
 ```text
-session:<session id>   -> { id, token, viewer, createdAt }   (TTL 14 日)
-templates:<user id>    -> TemplateRecord[]
-oauth:<state>          -> { next }                           (TTL 10 分)
+session:<session id>                -> { id, token, viewer, createdAt }   (TTL 14 日)
+templates:<user id>:<template id>  -> TemplateRecord                     (1 件 = 1 キー)
+oauth:<state>                      -> { next }                           (TTL 10 分)
 ```
+
+旧形式の `templates:<user id>`（JSON 配列）は、初回読み込み時に個別キーへ自動移行されます。
 
 ```json
 {
@@ -144,7 +146,7 @@ oauth:<state>          -> { next }                           (TTL 10 分)
 - セッション Cookie は `HttpOnly; Secure; SameSite=Lax`。OAuth の `state` は Cookie と KV の両方で検証します。
 - 更新系 API は `Origin` ヘッダーを検証します（SameSite=Lax との二重防御）。
 - 要求スコープは `read:user` と `project` のみです。プライベートリポジトリの Issue タイトルまで表示したい場合だけ `repo` を追加してください。
-- `/api/graphql` は認証済みユーザーのトークンで任意の GraphQL 操作を中継します。トークンをブラウザへ渡さないための設計ですが、XSS 対策は別途必要です。
+- `/api/graphql` は `CopyProject` Mutation のみを中継し、引数も検証します。トークンをブラウザへ渡さないための設計ですが、XSS 対策は別途必要です。
 
 ## スクリプト
 
@@ -159,9 +161,10 @@ oauth:<state>          -> { next }                           (TTL 10 分)
 ## 既知の制約
 
 - 個人利用を前提としています。複数ユーザーでの同時編集は考慮していません。
-- テンプレート台帳は 1 ユーザーにつき 1 つの KV 値（JSON 配列）です。読み書きはアトミックではないため、同時登録では片方が失われる可能性があります。
-- プロジェクト一覧は最新 100 件までです（ページネーション未実装）。
+- テンプレートは個別 KV キーに保存されるため、別々のテンプレートの同時登録では書き込みが失われません。ただし同じプロジェクトを同時登録すると、重複チェックをすり抜ける可能性があります。
+- プロジェクト一覧は最大 10 ページ（既定 100 件/ページ）まで取得します。それを超える場合は登録画面に警告を表示します。
 - JSON インポートは追加マージのみです。既存レコードの上書きや削除の同期は行いません。
+- Cloudflare KV は結果整合性のため、書き込み直後にページを再読み込みすると最大 60 秒ほど古い一覧が表示されることがあります。操作後の画面には API レスポンスを即時反映します。
 - GitHub Enterprise Server は対象外です。
 
 ## Mercury Editor Desktop との関係

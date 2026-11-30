@@ -1,32 +1,75 @@
 import { appEnv } from "./env";
 import type { TemplateRecord } from "./types";
 
-const templatesKey = (userId: string) => `templates:${userId}`;
-
 /**
- * Templates are stored per GitHub user as a JSON array in a single KV entry.
- *
- * KV is eventually consistent, and read-modify-write is not atomic. That is an
- * accepted trade-off for this single-user tool: concurrent writes from the same
- * account are rare, and the worst case is losing one registration.
+ * Templates are stored as one KV value per template. The previous format used a
+ * single JSON array per user, which lost writes when two registrations raced.
+ * `migrateLegacy` converts old entries on first read and removes the old key.
  */
-export const listTemplates = async (userId: string): Promise<TemplateRecord[]> => {
-  const stored = await appEnv().TEMPLATES.get(templatesKey(userId), "json");
-  if (!Array.isArray(stored)) return [];
+const legacyKey = (userId: string) => `templates:${userId}`;
+const keyPrefix = (userId: string) => `templates:${userId}:`;
+const recordKey = (userId: string, id: string) =>
+  `${keyPrefix(userId)}${encodeURIComponent(id)}`;
 
-  return (stored as TemplateRecord[]).filter(
-    (template) =>
-      typeof template?.id === "string" &&
-      typeof template?.projectId === "string" &&
-      typeof template?.title === "string",
+const isRecord = (value: unknown): value is TemplateRecord => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Partial<TemplateRecord>;
+  return (
+    typeof record.id === "string" &&
+    typeof record.projectId === "string" &&
+    typeof record.projectUrl === "string" &&
+    typeof record.title === "string" &&
+    typeof record.description === "string" &&
+    typeof record.ownerId === "string" &&
+    typeof record.createdAt === "string"
   );
 };
 
-const saveTemplates = async (
+const migrateLegacy = async (userId: string): Promise<void> => {
+  const kv = appEnv().TEMPLATES;
+  const stored = await kv.get(legacyKey(userId), "json");
+  if (!Array.isArray(stored)) return;
+
+  for (const entry of stored) {
+    if (!isRecord(entry)) continue;
+    const key = recordKey(userId, entry.id);
+    if ((await kv.get(key)) === null) {
+      await kv.put(key, JSON.stringify(entry));
+    }
+  }
+  await kv.delete(legacyKey(userId));
+};
+
+const listKeys = async (userId: string): Promise<string[]> => {
+  const kv = appEnv().TEMPLATES;
+  const keys: string[] = [];
+  let cursor: string | undefined;
+
+  do {
+    const result = await kv.list({ prefix: keyPrefix(userId), cursor });
+    keys.push(...result.keys.map((key) => key.name));
+    cursor = result.list_complete ? undefined : result.cursor;
+  } while (cursor);
+
+  return keys;
+};
+
+export const listTemplates = async (userId: string): Promise<TemplateRecord[]> => {
+  await migrateLegacy(userId);
+  const kv = appEnv().TEMPLATES;
+  const keys = await listKeys(userId);
+  const values = await Promise.all(keys.map((key) => kv.get(key, "json")));
+  return values.filter(isRecord);
+};
+
+const saveTemplate = async (
   userId: string,
-  templates: TemplateRecord[],
+  template: TemplateRecord,
 ): Promise<void> => {
-  await appEnv().TEMPLATES.put(templatesKey(userId), JSON.stringify(templates));
+  await appEnv().TEMPLATES.put(
+    recordKey(userId, template.id),
+    JSON.stringify(template),
+  );
 };
 
 export const findTemplateByProject = async (
@@ -57,7 +100,7 @@ export const addTemplate = async (
     createdAt: new Date().toISOString(),
   };
 
-  await saveTemplates(userId, [...templates, record]);
+  await saveTemplate(userId, record);
   return record;
 };
 
@@ -65,12 +108,12 @@ export const removeTemplate = async (
   userId: string,
   id: string,
 ): Promise<boolean> => {
-  const templates = await listTemplates(userId);
-  const next = templates.filter((template) => template.id !== id);
+  await migrateLegacy(userId);
+  const kv = appEnv().TEMPLATES;
+  const key = recordKey(userId, id);
+  if ((await kv.get(key)) === null) return false;
 
-  if (next.length === templates.length) return false;
-
-  await saveTemplates(userId, next);
+  await kv.delete(key);
   return true;
 };
 
@@ -79,13 +122,14 @@ export const updateTemplate = async (
   id: string,
   patch: { title?: string; description?: string },
 ): Promise<TemplateRecord | undefined> => {
-  const templates = await listTemplates(userId);
-  const index = templates.findIndex((template) => template.id === id);
-  if (index < 0) return undefined;
+  await migrateLegacy(userId);
+  const kv = appEnv().TEMPLATES;
+  const stored = await kv.get(recordKey(userId, id), "json");
+  if (!isRecord(stored)) return undefined;
 
-  templates[index] = { ...templates[index], ...patch };
-  await saveTemplates(userId, templates);
-  return templates[index];
+  const updated = { ...stored, ...patch };
+  await saveTemplate(userId, updated);
+  return updated;
 };
 
 export interface ImportResult {
@@ -117,8 +161,6 @@ export const importTemplates = async (
     added.push(owned);
   }
 
-  const templates = added.length > 0 ? [...current, ...added] : current;
-  if (added.length > 0) await saveTemplates(userId, templates);
-
-  return { imported: added.length, skipped, templates };
+  await Promise.all(added.map((record) => saveTemplate(userId, record)));
+  return { imported: added.length, skipped, templates: [...current, ...added] };
 };

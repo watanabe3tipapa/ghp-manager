@@ -13,10 +13,13 @@ if (!session) {
 }
 
 let projects: ProjectSummary[] = [];
+let truncated = false;
 let loadError: string | null = null;
 
 try {
-  projects = await fetchViewerProjects(session.token);
+  const result = await fetchViewerProjects(session.token);
+  projects = result.projects;
+  truncated = result.truncated;
 } catch (error) {
   if (error instanceof GitHubApiError) {
     loadError =
@@ -46,6 +49,13 @@ try {
       </p>
     </>
   ) : (
-    <TemplateForm client:load projects={projects} />
+    <>
+      {truncated && (
+        <div class="alert alert-info">
+          プロジェクトが多いため、最新 {projects.length} 件のみ表示しています。
+        </div>
+      )}
+      <TemplateForm client:load projects={projects} />
+    </>
   )}
 </BaseLayout>

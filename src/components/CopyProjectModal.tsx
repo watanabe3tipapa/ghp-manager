@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { ApiError, postJson } from "../lib/client-api";
+import { COPY_PROJECT_MUTATION } from "../lib/graphql-operations";
 import type { CopiedProject, TemplateRecord } from "../lib/types";
 
 interface Props {
@@ -15,18 +16,6 @@ interface CopyResponse {
     };
   };
 }
-
-const COPY_PROJECT_MUTATION = `
-  mutation CopyProject($input: CopyProjectV2Input!) {
-    copyProjectV2(input: $input) {
-      projectV2 {
-        id
-        url
-        title
-      }
-    }
-  }
-`;
 
 export function CopyProjectModal({ template, onClose, onCopied }: Props) {
   const [title, setTitle] = useState(template.title);

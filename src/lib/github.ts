@@ -1,4 +1,5 @@
-import type { GitHubErrorPayload } from "./types";
+import { COPY_PROJECT_MUTATION } from "./graphql-operations";
+import type { GitHubErrorPayload, ProjectSummary } from "./types";
 
 const GRAPHQL_ENDPOINT = "https://api.github.com/graphql";
 const TOKEN_ENDPOINT = "https://github.com/login/oauth/access_token";
@@ -214,14 +215,18 @@ export const fetchViewer = async (token: string) => {
 };
 
 const PROJECTS_QUERY = `
-  query ViewerProjects($first: Int!) {
+  query ViewerProjects($first: Int!, $after: String) {
     viewer {
-      projectsV2(first: $first, orderBy: { field: CREATED_AT, direction: DESC }) {
+      projectsV2(first: $first, after: $after, orderBy: { field: CREATED_AT, direction: DESC }) {
         nodes {
           id
           title
           url
           closed
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
         }
       }
     }
@@ -231,19 +236,44 @@ const PROJECTS_QUERY = `
 interface ProjectsData {
   viewer: {
     projectsV2: {
-      nodes: Array<{
-        id: string;
-        title: string;
-        url: string;
-        closed: boolean;
-      }>;
+      nodes: ProjectSummary[];
+      pageInfo: {
+        hasNextPage: boolean;
+        endCursor: string | null;
+      };
     };
   };
 }
 
-export const fetchViewerProjects = async (token: string, first = 100) => {
-  const data = await githubGraphQL<ProjectsData>(token, PROJECTS_QUERY, { first });
-  return data.viewer.projectsV2.nodes;
+export interface ViewerProjectsResult {
+  projects: ProjectSummary[];
+  truncated: boolean;
+}
+
+/** Follows cursors up to maxPages to avoid unbounded GitHub API usage. */
+export const fetchViewerProjects = async (
+  token: string,
+  pageSize = 100,
+  maxPages = 10,
+): Promise<ViewerProjectsResult> => {
+  const projects: ProjectSummary[] = [];
+  let after: string | null = null;
+  let truncated = false;
+
+  for (let page = 0; page < maxPages; page += 1) {
+    const data: ProjectsData = await githubGraphQL<ProjectsData>(token, PROJECTS_QUERY, {
+      first: pageSize,
+      after,
+    });
+    const connection: ProjectsData["viewer"]["projectsV2"] = data.viewer.projectsV2;
+    projects.push(...connection.nodes);
+
+    if (!connection.pageInfo.hasNextPage || !connection.pageInfo.endCursor) break;
+    after = connection.pageInfo.endCursor;
+    if (page === maxPages - 1) truncated = true;
+  }
+
+  return { projects, truncated };
 };
 
 const PROJECT_OWNER_QUERY = `
@@ -290,18 +320,6 @@ export const fetchProjectOwner = async (token: string, projectId: string) => {
 
   return data.node;
 };
-
-const COPY_PROJECT_MUTATION = `
-  mutation CopyProject($input: CopyProjectV2Input!) {
-    copyProjectV2(input: $input) {
-      projectV2 {
-        id
-        url
-        title
-      }
-    }
-  }
-`;
 
 export interface CopyProjectInput {
   projectId: string;
