@@ -2,6 +2,8 @@ import { useState } from "react";
 import { ApiError, apiFetch } from "../lib/client-api";
 import type { CopiedProject, TemplateRecord, Viewer } from "../lib/types";
 import { CopyProjectModal } from "./CopyProjectModal";
+import { EditTemplateModal } from "./EditTemplateModal";
+import { TemplateJsonTools } from "./TemplateJsonTools";
 
 interface Props {
   viewer: Viewer;
@@ -24,6 +26,7 @@ const formatDate = (value: string): string => {
 export function Dashboard({ viewer, initialTemplates }: Props) {
   const [templates, setTemplates] = useState(initialTemplates);
   const [copyTarget, setCopyTarget] = useState<TemplateRecord | null>(null);
+  const [editTarget, setEditTarget] = useState<TemplateRecord | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
 
@@ -67,6 +70,30 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
     setCopyTarget(null);
   };
 
+  const handleUpdated = (updated: TemplateRecord) => {
+    setTemplates((current) =>
+      current.map((template) =>
+        template.id === updated.id ? updated : template,
+      ),
+    );
+    setBanner({
+      kind: "success",
+      message: `「${updated.title}」を更新しました`,
+    });
+  };
+
+  const handleImported = (result: {
+    imported: number;
+    skipped: number;
+    templates: TemplateRecord[];
+  }) => {
+    setTemplates(result.templates);
+    setBanner({
+      kind: "success",
+      message: `${result.imported} 件読み込みました（重複 ${result.skipped} 件をスキップ）`,
+    });
+  };
+
   return (
     <>
       <div className="page-header">
@@ -97,6 +124,8 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
           )}
         </div>
       )}
+
+      <TemplateJsonTools onImported={handleImported} />
 
       {templates.length === 0 ? (
         <div className="empty-state">
@@ -149,6 +178,13 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
                 </button>
                 <button
                   type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setEditTarget(template)}
+                >
+                  編集
+                </button>
+                <button
+                  type="button"
                   className="btn btn-danger"
                   onClick={() => handleDelete(template)}
                   disabled={deletingId === template.id}
@@ -166,6 +202,14 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
           template={copyTarget}
           onClose={() => setCopyTarget(null)}
           onCopied={handleCopied}
+        />
+      )}
+
+      {editTarget && (
+        <EditTemplateModal
+          template={editTarget}
+          onClose={() => setEditTarget(null)}
+          onUpdated={handleUpdated}
         />
       )}
     </>

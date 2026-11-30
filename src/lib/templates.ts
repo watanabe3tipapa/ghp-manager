@@ -73,3 +73,52 @@ export const removeTemplate = async (
   await saveTemplates(userId, next);
   return true;
 };
+
+export const updateTemplate = async (
+  userId: string,
+  id: string,
+  patch: { title?: string; description?: string },
+): Promise<TemplateRecord | undefined> => {
+  const templates = await listTemplates(userId);
+  const index = templates.findIndex((template) => template.id === id);
+  if (index < 0) return undefined;
+
+  templates[index] = { ...templates[index], ...patch };
+  await saveTemplates(userId, templates);
+  return templates[index];
+};
+
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+  templates: TemplateRecord[];
+}
+
+/** Merges by template id and project id; imported records are re-owned by the current user. */
+export const importTemplates = async (
+  userId: string,
+  incoming: TemplateRecord[],
+): Promise<ImportResult> => {
+  const current = await listTemplates(userId);
+  const knownIds = new Set(current.map((template) => template.id));
+  const knownProjectIds = new Set(current.map((template) => template.projectId));
+  const added: TemplateRecord[] = [];
+  let skipped = 0;
+
+  for (const record of incoming) {
+    if (knownIds.has(record.id) || knownProjectIds.has(record.projectId)) {
+      skipped += 1;
+      continue;
+    }
+
+    const owned = { ...record, ownerId: userId };
+    knownIds.add(owned.id);
+    knownProjectIds.add(owned.projectId);
+    added.push(owned);
+  }
+
+  const templates = added.length > 0 ? [...current, ...added] : current;
+  if (added.length > 0) await saveTemplates(userId, templates);
+
+  return { imported: added.length, skipped, templates };
+};

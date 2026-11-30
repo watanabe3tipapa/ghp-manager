@@ -43,9 +43,13 @@ export const apiFetch = async <T>(
   return payload as T;
 };
 
+const jsonBody = (body: unknown): RequestInit => ({
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
 export const postJson = async <T>(input: string, body: unknown): Promise<T> =>
-  apiFetch<T>(input, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  apiFetch<T>(input, { method: "POST", ...jsonBody(body) });
+
+export const patchJson = async <T>(input: string, body: unknown): Promise<T> =>
+  apiFetch<T>(input, { method: "PATCH", ...jsonBody(body) });

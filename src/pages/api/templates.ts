@@ -7,7 +7,12 @@ import {
   findTemplateByProject,
   listTemplates,
   removeTemplate,
+  updateTemplate,
 } from "../../lib/templates";
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_TITLE_LENGTH,
+} from "../../lib/template-format";
 import type { TemplateRecord } from "../../lib/types";
 
 export const prerender = false;
@@ -18,8 +23,10 @@ interface CreateTemplateBody {
   description?: unknown;
 }
 
-const MAX_TITLE_LENGTH = 120;
-const MAX_DESCRIPTION_LENGTH = 500;
+interface UpdateTemplateBody {
+  title?: unknown;
+  description?: unknown;
+}
 
 const badRequest = (message: string): Response =>
   jsonResponse({ error: { kind: "bad_request", message } }, 400);
@@ -102,6 +109,60 @@ export const POST: APIRoute = async ({ request }) => {
     });
 
     return jsonResponse({ template }, 201);
+  } catch (error) {
+    return errorResponse(error);
+  }
+};
+
+export const PATCH: APIRoute = async ({ request, url }) => {
+  try {
+    if (!isSameOrigin(request)) {
+      return jsonResponse(
+        { error: { kind: "forbidden", message: "許可されていないオリジンです" } },
+        403,
+      );
+    }
+
+    const session = await requireSession(request);
+    const id = url.searchParams.get("id");
+    if (!id) return badRequest("id が必要です");
+
+    const body = await readJsonBody<UpdateTemplateBody>(request);
+    const hasTitle = body.title !== undefined;
+    const hasDescription = body.description !== undefined;
+    if (!hasTitle && !hasDescription) {
+      return badRequest("title または description が必要です");
+    }
+
+    const patch: { title?: string; description?: string } = {};
+    if (hasTitle) {
+      if (typeof body.title !== "string" || body.title.trim() === "") {
+        return badRequest("タイトルを入力してください");
+      }
+      if (body.title.trim().length > MAX_TITLE_LENGTH) {
+        return badRequest(`タイトルは ${MAX_TITLE_LENGTH} 文字以内にしてください`);
+      }
+      patch.title = body.title.trim();
+    }
+    if (hasDescription) {
+      if (typeof body.description !== "string") {
+        return badRequest("説明は文字列で指定してください");
+      }
+      if (body.description.trim().length > MAX_DESCRIPTION_LENGTH) {
+        return badRequest(`説明は ${MAX_DESCRIPTION_LENGTH} 文字以内にしてください`);
+      }
+      patch.description = body.description.trim();
+    }
+
+    const template = await updateTemplate(session.viewer.id, id, patch);
+    if (!template) {
+      return jsonResponse(
+        { error: { kind: "not_found", message: "テンプレートが見つかりません" } },
+        404,
+      );
+    }
+
+    return jsonResponse({ template });
   } catch (error) {
     return errorResponse(error);
   }

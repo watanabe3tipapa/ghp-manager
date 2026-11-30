@@ -83,7 +83,9 @@ npm run deploy
 3. `/` の一覧から「複製する」を選び、新しいプロジェクト名を入力します。
 4. 完了後に表示されるリンクから、生成されたプロジェクトを開きます。
 
-不要になったテンプレートは「一覧から削除」で台帳から外せます。GitHub 上のプロジェクトは削除されません。
+一覧の「編集」からテンプレート名と説明を変更できます。不要になったテンプレートは「一覧から削除」で台帳から外せます。GitHub 上のプロジェクトは削除されません。
+
+「JSON を書き出す」で全テンプレートを `mercury-projects-template/v1` 形式で保存でき、「JSON を読み込む」で追加できます。読み込みは既存の台帳にマージされ、ID またはプロジェクト ID が同じものはスキップされます。
 
 ## API
 
@@ -95,7 +97,10 @@ npm run deploy
 | `/api/graphql` | POST | 認証済み GraphQL プロキシ |
 | `/api/templates` | GET | テンプレート一覧 |
 | `/api/templates` | POST | プロジェクトをテンプレートとして登録 |
+| `/api/templates?id=...` | PATCH | テンプレートの名前・説明を更新 |
 | `/api/templates?id=...` | DELETE | テンプレートを台帳から削除 |
+| `/api/templates/export` | GET | 全テンプレートを v1 JSON で書き出し |
+| `/api/templates/import` | POST | v1 JSON を台帳にマージ |
 
 ## データ構造
 
@@ -118,6 +123,20 @@ oauth:<state>          -> { next }                           (TTL 10 分)
   "createdAt": "2026-11-20T00:00:00.000Z"
 }
 ```
+
+エクスポート / インポート形式は `mercury-projects-template/v1` です。
+
+```json
+{
+  "version": "mercury-projects-template/v1",
+  "exportedAt": "2026-11-30T00:00:00.000Z",
+  "templates": [
+    { "id": "tmpl_xxxxxxxx", "projectId": "PVT_xxxxxxxxx", "projectUrl": "https://github.com/users/octocat/projects/1", "title": "Sprint Planning テンプレート", "description": "週次スプリント用", "ownerId": "U_xxxxxxxxx", "createdAt": "2026-11-20T00:00:00.000Z" }
+  ]
+}
+```
+
+インポートでは `version` 付きオブジェクトのほか、`templates` 配列単体も受け付けます。読み込んだレコードの `ownerId` は現在のユーザーに差し替えられます。
 
 ## セキュリティ
 
@@ -142,9 +161,9 @@ oauth:<state>          -> { next }                           (TTL 10 分)
 - 個人利用を前提としています。複数ユーザーでの同時編集は考慮していません。
 - テンプレート台帳は 1 ユーザーにつき 1 つの KV 値（JSON 配列）です。読み書きはアトミックではないため、同時登録では片方が失われる可能性があります。
 - プロジェクト一覧は最新 100 件までです（ページネーション未実装）。
-- テンプレートの説明・名前の編集、JSON のエクスポート / インポートは未実装です。
+- JSON インポートは追加マージのみです。既存レコードの上書きや削除の同期は行いません。
 - GitHub Enterprise Server は対象外です。
 
 ## Mercury Editor Desktop との関係
 
-Mercury Editor Desktop v0.6.0 の GitHub Projects パネルとは独立して動作します。Mercury 側は OS キーチェーンに保存した PAT を使い、このツールとは実行時依存を持ちません。将来的に `mercury-projects-template/v1` JSON を入出力できれば、テンプレート台帳を相互に移行できます。
+Mercury Editor Desktop v0.6.0 の GitHub Projects パネルとは独立して動作します。Mercury 側は OS キーチェーンに保存した PAT を使い、このツールとは実行時依存を持ちません。`mercury-projects-template/v1` JSON の入出力に対応しているため、テンプレート台帳を相互に移行できます。
