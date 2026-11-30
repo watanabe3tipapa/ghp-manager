@@ -1,5 +1,7 @@
 # ghp-manager
 
+**雛形を、決めておく。必要なとき、そのまま複製。**
+
 GitHub Projects v2 のテンプレートを「登録・一覧・複製」する個人用 Web ツールです。Astro + React で構築し、Cloudflare Workers（静的アセット + KV）にデプロイします。
 
 GitHub の `copyProjectV2` GraphQL Mutation を使うため、複製すると **Views・カスタムフィールド・Draft Issue** がまとめて再現されます。既存の Issue / Pull Request は複製されません（テンプレート用途として意図した挙動です）。
@@ -8,8 +10,9 @@ GitHub の `copyProjectV2` GraphQL Mutation を使うため、複製すると **
 
 - **雛形プロジェクト複製型** — 個人所有プロジェクトでは `markProjectV2AsTemplate` が使えないため、アプリ側で雛形を管理します。
 - **OAuth ログイン** — `read:user` と `project` スコープのみ。アクセストークンはサーバー側の KV に保存し、ブラウザには HttpOnly Cookie のセッション ID だけを渡します。
-- **GraphQL プロキシ** — ブラウザから GitHub へ直接アクセスせず、`/api/graphql` がトークンを付与して中継します。
+- **GraphQL プロキシ** — ブラウザから GitHub へ直接アクセスせず、`/api/graphql` が `CopyProject` Mutation だけを中継し、引数も検証します。
 - **Cloudflare KV** — セッションとテンプレート台帳を 1 つの KV ネームスペースに保存します。
+- **台帳の編集と移行** — 名前・説明の編集、`mercury-projects-template/v1` JSON の書き出し / 読み込みに対応。Mercury Editor Desktop と台帳を相互移行できます。
 
 ## 技術スタック
 
@@ -154,6 +157,7 @@ oauth:<state>                      -> { next }                           (TTL 10
 | --- | --- |
 | `npm run dev` | 型生成 + 開発サーバー |
 | `npm run build` | 型生成 + 型チェック + 本番ビルド |
+| `npm test` | Vitest でフォーマット・台帳・GraphQL 操作の単体テストを実行 |
 | `npm run preview` | ビルド済み Worker をローカルでプレビュー |
 | `npm run deploy` | ビルド + `wrangler deploy` |
 | `npm run types` | `wrangler types` でバインディング型を再生成 |

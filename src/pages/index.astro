@@ -35,7 +35,8 @@ const errorMessage =
           <p>
             GitHub Projects v2 の「完璧な雛形」を登録しておき、必要なときに
             新しいプロジェクトとして複製する個人用ツールです。Views・カスタム
-            フィールド・Draft Issue までまとめて複製できます。
+            フィールド・Draft Issue までまとめて複製できます。台帳は
+            <code>mercury-projects-template/v1</code> JSON で Mercury と行き来できます。
           </p>
         </div>
 
@@ -54,11 +55,11 @@ const errorMessage =
           <a class="btn btn-primary" href="/api/auth">GitHub でログイン</a>
           <a
             class="btn"
-            href="https://github.com/settings/developers"
+            href="https://github.com/watanabe3tipapa/ghp-manager"
             target="_blank"
             rel="noreferrer"
           >
-            OAuth App を確認 ↗
+            使い方・ソース ↗
           </a>
         </div>
 
@@ -90,7 +91,8 @@ const errorMessage =
         </div>
 
         <p style="color: var(--text-muted); font-size: 0.85rem;">
-          アクセストークンはサーバー側の KV に保存され、ブラウザには公開されません。
+          要求スコープは <code>read:user</code> と <code>project</code> のみ。アクセストークンはサーバー側の
+          KV に保存され、ブラウザには公開されません。
         </p>
       </section>
     )
