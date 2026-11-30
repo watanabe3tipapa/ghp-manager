@@ -10,7 +10,8 @@
   },
   "kv_namespaces": [
     {
-      "binding": "TEMPLATES"
+      "binding": "TEMPLATES",
+      "id": "37d938ff7b2a491e86a5003bb8a1e4bf"
     }
   ]
 }
