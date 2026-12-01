@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub Projects テンプレート管理・エディタ統合ツール 実装プラン</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --ink: #1f2328;
+  --ink-secondary: #424a53;
+  --muted: #656d76;
+  --accent: #0969da;
+  --accent-weak: color-mix(in oklab, var(--accent) 10%, var(--surface));
+  --accent-strong: #0550ae;
+  --success: #1a7f37;
+  --warning: #9a6700;
+  --line: color-mix(in oklab, var(--ink) 8%, transparent);
+  --line-strong: color-mix(in oklab, var(--ink) 16%, transparent);
+  --hero-bg: #0d1117;
+  --hero-ink: #f0f6fc;
+  --hero-muted: #8b949e;
+  --step-0: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
+  --step-1: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+  --step-2: clamp(1.25rem, 1.1rem + 0.8vw, 1.75rem);
+  --step-3: clamp(1.75rem, 1.4rem + 1.8vw, 2.75rem);
+  --step-4: clamp(2.25rem, 1.7rem + 2.8vw, 3.75rem);
+  --space: clamp(1rem, 0.85rem + 0.75vw, 1.5rem);
+  --radius: 12px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(31, 35, 40, 0.04), 0 8px 24px -10px rgba(31, 35, 40, 0.15);
+  --shadow-raised: 0 1px 2px rgba(31, 35, 40, 0.04), 0 12px 36px -12px rgba(31, 35, 40, 0.22);
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  font-size: var(--step-0);
+  line-height: 1.85;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hero */
+.hero {
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+  padding: calc(var(--space) * 4) calc(var(--space) * 1.5) calc(var(--space) * 3);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 40%, rgba(9, 105, 218, 0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 80% 20%, rgba(26, 127, 55, 0.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.hero-inner {
+  max-width: 800px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+.hero-eyebrow {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: calc(var(--space) * 0.75);
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.hero-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+
+.hero h1 {
+  font-size: var(--step-4);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin-bottom: calc(var(--space) * 1);
+  font-feature-settings: "palt";
+}
+
+.hero-summary {
+  font-size: var(--step-1);
+  color: var(--hero-muted);
+  line-height: 1.75;
+  max-width: 640px;
+}
+
+.hero-meta {
+  margin-top: calc(var(--space) * 1.5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.35em 0.85em;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  color: var(--hero-muted);
+}
+
+.tag.accent {
+  background: rgba(9, 105, 218, 0.15);
+  border-color: rgba(9, 105, 218, 0.25);
+  color: #58a6ff;
+}
+
+/* Layout */
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: calc(var(--space) * 2.5) calc(var(--space) * 1.5);
+}
+
+section {
+  margin-bottom: calc(var(--space) * 3);
+}
+
+section:last-child {
+  margin-bottom: 0;
+}
+
+h2 {
+  font-size: var(--step-3);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  margin-bottom: calc(var(--space) * 1);
+  color: var(--ink);
+  font-feature-settings: "palt";
+}
+
+h3 {
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: calc(var(--space) * 1.75);
+  margin-bottom: calc(var(--space) * 0.6);
+  color: var(--ink);
+  font-feature-settings: "palt";
+}
+
+h4 {
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.4;
+  margin-top: calc(var(--space) * 1.25);
+  margin-bottom: calc(var(--space) * 0.4);
+  color: var(--ink-secondary);
+}
+
+p {
+  margin-bottom: calc(var(--space) * 0.75);
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 1.25);
+  margin-bottom: calc(var(--space) * 1);
+  box-shadow: var(--shadow);
+}
+
+.card-raised {
+  box-shadow: var(--shadow-raised);
+  border-color: var(--line-strong);
+}
+
+.card h4:first-child {
+  margin-top: 0;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  margin: calc(var(--space) * 1) 0 calc(var(--space) * 1.25);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+th, td {
+  padding: 0.75em 1em;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+th {
+  background: var(--bg);
+  font-weight: 700;
+  color: var(--ink-secondary);
+  font-size: 0.85em;
+  letter-spacing: 0.02em;
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+tr:hover td {
+  background: var(--accent-weak);
+}
+
+/* Lists */
+ul, ol {
+  padding-left: 1.5em;
+  margin-bottom: calc(var(--space) * 0.75);
+}
+
+li {
+  margin-bottom: 0.4em;
+}
+
+li::marker {
+  color: var(--accent);
+}
+
+/* Phase timeline */
+.phase-list {
+  list-style: none;
+  padding: 0;
+  margin: calc(var(--space) * 1) 0;
+}
+
+.phase-item {
+  position: relative;
+  padding-left: calc(var(--space) * 2.2);
+  padding-bottom: calc(var(--space) * 1.25);
+  border-left: 2px solid var(--line);
+  margin-left: 0.6rem;
+}
+
+.phase-item:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.phase-number {
+  position: absolute;
+  left: -0.85rem;
+  top: -0.1rem;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 0 0 4px var(--bg);
+}
+
+.phase-title {
+  font-weight: 700;
+  font-size: var(--step-1);
+  color: var(--ink);
+  margin-bottom: 0.3em;
+  font-feature-settings: "palt";
+}
+
+.phase-desc {
+  color: var(--ink-secondary);
+  font-size: 0.95em;
+}
+
+.phase-tasks {
+  margin-top: 0.6em;
+  padding-left: 1.3em;
+}
+
+.phase-tasks li {
+  margin-bottom: 0.25em;
+  font-size: 0.92em;
+}
+
+/* Code blocks */
+pre {
+  background: #0d1117;
+  color: #c9d1d9;
+  padding: calc(var(--space) * 1);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  font-size: 0.85em;
+  line-height: 1.65;
+  margin: calc(var(--space) * 0.75) 0 calc(var(--space) * 1);
+}
+
+code {
+  font-family: "SFMono-Regular", "Fira Code", "Consolas", monospace;
+}
+
+p code, li code, td code {
+  background: var(--accent-weak);
+  color: var(--accent-strong);
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.88em;
+  font-weight: 600;
+}
+
+pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+  font-weight: 400;
+}
+
+/* Constraints / warning box */
+.constraints {
+  background: #fff8c5;
+  border: 1px solid #d4a72c;
+  border-radius: var(--radius-sm);
+  padding: calc(var(--space) * 0.9) calc(var(--space) * 1.1);
+  margin: calc(var(--space) * 1) 0;
+}
+
+.constraints-title {
+  font-weight: 700;
+  color: var(--warning);
+  font-size: 0.9em;
+  margin-bottom: 0.4em;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.constraints ul {
+  margin: 0;
+  padding-left: 1.3em;
+  font-size: 0.92em;
+  color: var(--ink-secondary);
+}
+
+/* Info box */
+.info-box {
+  background: var(--accent-weak);
+  border: 1px solid color-mix(in oklab, var(--accent) 20%, transparent);
+  border-radius: var(--radius-sm);
+  padding: calc(var(--space) * 0.9) calc(var(--space) * 1.1);
+  margin: calc(var(--space) * 1) 0;
+}
+
+.info-box-title {
+  font-weight: 700;
+  color: var(--accent-strong);
+  font-size: 0.9em;
+  margin-bottom: 0.4em;
+}
+
+.info-box ul {
+  margin: 0;
+  padding-left: 1.3em;
+  font-size: 0.92em;
+  color: var(--ink-secondary);
+}
+
+/* File tree */
+.file-tree {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: calc(var(--space) * 0.9) calc(var(--space) * 1.1);
+  font-size: 0.88em;
+  line-height: 1.7;
+  margin: calc(var(--space) * 0.75) 0 calc(var(--space) * 1);
+  font-family: "SFMono-Regular", "Fira Code", "Consolas", monospace;
+  color: var(--ink-secondary);
+}
+
+.file-tree .dir {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.file-tree .file {
+  color: var(--muted);
+}
+
+/* Section divider */
+.section-rule {
+  border: 0;
+  height: 1px;
+  background: var(--line-strong);
+  margin: calc(var(--space) * 2.5) 0 calc(var(--space) * 2);
+}
+
+/* Approach comparison table */
+.approach-table th:nth-child(4),
+.approach-table td:nth-child(4) {
+  text-align: center;
+}
+
+/* Print */
+@media print {
+  body { background: #fff; }
+  .hero { background: #1f2328 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .card, table { box-shadow: none; }
+  .no-print { display: none; }
+}
+
+@page {
+  size: A4;
+  margin: 16mm;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* Mobile */
+@media (max-width: 520px) {
+  .hero { padding: calc(var(--space) * 2.5) var(--space) calc(var(--space) * 2); }
+  .container { padding: calc(var(--space) * 1.5) var(--space); }
+  th, td { padding: 0.6em 0.75em; font-size: 0.88em; }
+  .phase-item { padding-left: calc(var(--space) * 1.8); }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow">実装プラン書</div>
+    <h1>GitHub Projects テンプレート管理・エディタ統合ツール</h1>
+    <p class="hero-summary">
+      GitHub Projects v2 のテンプレートを「作成・保存・再利用」しやすくする Web ツールと、Mercury Editor Desktop への直接編集機能を統合した実装プラン。Astro / Cloudflare と Tauri / React の両軸で、GitHub GraphQL API を通じてプロジェクトの複製・編集をワンクリックで実現します。
+    </p>
+    <div class="hero-meta">
+      <span class="tag accent">Astro</span>
+      <span class="tag accent">Cloudflare Pages</span>
+      <span class="tag accent">Tauri</span>
+      <span class="tag accent">React</span>
+      <span class="tag">GitHub Projects v2</span>
+      <span class="tag">個人利用</span>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+<section>
+<h2>全体像：2 つのツールとその連携</h2>
+<p>
+本プランでは、以下の 2 つのツールを構築し、GitHub Projects v2 を一貫して管理・編集できる環境を実現します。
+</p>
+
+<table>
+<thead>
+<tr><th>ツール</th><th>技術スタック</th><th>主な役割</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Web テンプレート管理ツール</strong></td>
+<td>Astro + Cloudflare Pages + KV</td>
+<td>テンプレートの保存・一覧・複製。ブラウザからいつでもアクセス可能</td>
+</tr>
+<tr>
+<td><strong>Mercury Editor Desktop 統合</strong></td>
+<td>Tauri + React + TypeScript</td>
+<td>エディタ内から GitHub Projects のアイテムを直接閲覧・編集・追加</td>
+</tr>
+</tbody>
+</table>
+
+<div class="info-box">
+<div class="info-box-title">連携の考え方</div>
+<ul>
+<li>Web ツールは「テンプレート管理のハブ」として機能し、どこからでもテンプレートを複製できる</li>
+<li>Mercury Editor は「日常の編集拠点」として機能し、Markdown 執筆と Projects 管理を同一画面で完結させる</li>
+<li>両者は GitHub Projects v2 API を共通の基盤とするため、データの整合性は GitHub 側で担保される</li>
+</ul>
+</div>
+</section>
+
+<hr class="section-rule">
+
+<section>
+<h2>Part 1: Web テンプレート管理ツール</h2>
+
+<h3>設計方針：雛形プロジェクト複製型</h3>
+<p>
+GitHub Projects v2 には <code>copyProjectV2</code> という強力な GraphQL Mutation が用意されています。これを利用すると、Views（ボード / テーブル / ロードマップ）、Custom Fields、Draft Issues、Workflows（auto-add を除く）を完全に複製できます。
+</p>
+<p>
+一方、個人所有のプロジェクトは <code>markProjectV2AsTemplate</code>（Organization 限定）が使えないため、アプリ側で「テンプレートとして扱う雛形プロジェクト」を管理する方式が最も確実です。
+</p>
+
+<div class="card card-raised">
+<h4>ワークフロー概要</h4>
+<ol>
+<li><strong>テンプレート作成</strong>：いつも通り GitHub Projects v2 で「完璧な雛形プロジェクト」を 1 つ作成する</li>
+<li><strong>テンプレート保存</strong>：Web ツールにそのプロジェクトの URL / ID を登録（Cloudflare KV にメタデータ保存）</li>
+<li><strong>テンプレート再利用</strong>：ツール上で雛形を選び、新規プロジェクト名を入力してワンクリック複製（<code>copyProjectV2</code>）</li>
+</ol>
+</div>
+
+<h3>アーキテクチャ</h3>
+<table>
+<thead>
+<tr><th>層</th><th>技術</th><th>役割</th></tr>
+</thead>
+<tbody>
+<tr><td>フロントエンド</td><td>Astro + React</td><td>UI レンダリング、インタラクション</td></tr>
+<tr><td>デプロイ</td><td>Cloudflare Pages</td><td>ホスティング、Edge 配信</td></tr>
+<tr><td>API</td><td>Cloudflare Pages Functions（<code>/api/*</code>）</td><td>GitHub OAuth、GraphQL プロキシ、セッション管理</td></tr>
+<tr><td>データ永続化</td><td>Cloudflare KV</td><td>テンプレートメタデータ、ユーザーセッション</td></tr>
+<tr><td>外部 API</td><td>GitHub GraphQL API</td><td><code>copyProjectV2</code>、<code>createProjectV2</code>、プロジェクト一覧取得</td></tr>
+</tbody>
+</table>
+
+<h3>認証・データフロー</h3>
+<h4>1. GitHub OAuth（Pages Functions）</h4>
+<ul>
+<li><strong>エンドポイント</strong>：<code>/api/auth/github</code>、<code>/api/callback</code>、<code>/api/logout</code></li>
+<li><strong>Scope</strong>：<code>repo</code>、<code>read:user</code>、<code>project</code>（個人プロジェクトの読み書き・複製に必要）</li>
+<li><strong>セッション管理</strong>：OAuth で取得したアクセストークンをランダムなセッション ID と紐付けて KV に保存。クライアントには <code>HttpOnly; Secure; SameSite=Strict</code> な Cookie のみ発行。トークンはブラウザに露出させません。</li>
+</ul>
+
+<h4>2. GraphQL プロキシ（<code>/api/graphql</code>）</h4>
+<p>
+フロントエンドからの GraphQL リクエストを受け、Pages Functions 内で Cookie のセッション ID からトークンを復元し、GitHub GraphQL API に中継します。これにより、<strong>GitHub Token をクライアントに出す必要がなく</strong>、CORS 問題も回避できます。
+</p>
+
+<h3>テンプレート管理の仕組み</h3>
+<h4>KV データ構造（例）</h4>
+<pre><code>// キー: templates:{github_user_id}
+// 値: テンプレート配列
+[
+  {
+    "id": "tmpl_xxxxxxxx",
+    "projectId": "PVT_xxxxxxxxx",
+    "title": "Sprint Planning テンプレート",
+    "description": "週次スプリント用。Status / Priority / Story Points 付き",
+    "ownerId": "U_xxxxxxxxx",
+    "createdAt": "2026-11-20T00:00:00Z"
+  }
+]</code></pre>
+
+<h4>主要な GraphQL 操作</h4>
+<p><strong>テンプレート複製（再利用時）</strong></p>
+<pre><code>mutation CopyProject($input: CopyProjectV2Input!) {
+  copyProjectV2(input: $input) {
+    projectV2 {
+      id
+      url
+      title
+    }
+  }
+}
+
+# variables:
+# {
+#   projectId: "PVT_xxx",
+#   ownerId: "U_xxx",
+#   title: "新規ロジェクト",
+#   includeDraftIssues: true
+# }</code></pre>
+
+<p><strong>テンプレート候補の取得（登録時に自分のプロジェクトを選ぶ）</strong></p>
+<pre><code>query UserProjects($login: String!) {
+  user(login: $login) {
+    projectsV2(first: 100) {
+      nodes {
+        id
+        title
+        url
+        closed
+      }
+    }
+  }
+}</code></pre>
+
+<h3>推奨ファイル構成</h3>
+<div class="file-tree">
+<span class="dir">/</span><br>
+├── <span class="dir">src/</span><br>
+│   ├── <span class="dir">pages/</span><br>
+│   │   ├── <span class="file">index.astro</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# ダッシュボード（テンプレート一覧・新規生成）<br>
+│   │   ├── <span class="dir">templates/</span><br>
+│   │   │   └── <span class="file">new.astro</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# テンプレート登録（既存プロジェクトを選んで登録）<br>
+│   │   └── <span class="file">settings.astro</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 設定・ログアウト<br>
+│   ├── <span class="dir">components/</span><br>
+│   │   ├── <span class="file">TemplateList.tsx</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# テンプレート一覧カード<br>
+│   │   ├── <span class="file">TemplateForm.tsx</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 新規テプレート登録フォーム<br>
+│   │   ── <span class="file">ProjectCopyModal.tsx</span>&nbsp;&nbsp;# プロジェクト複製モーダル（タイトル入力→実行）<br>
+│   └── <span class="dir">lib/</span><br>
+│       └── <span class="file">github-client.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# /api/graphql へのフロント用 fetch ラッパー<br>
+├── <span class="dir">functions/</span><br>
+│   ├── <span class="dir">api/</span><br>
+│   │   ├── <span class="file">auth.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# GET /api/auth - GitHub OAuth 開始<br>
+│   │   ├── <span class="file">callback.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# GET /api/callback - コールバック処理・セッション発行<br>
+│   │   ├── <span class="file">logout.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# POST /api/logout - セッション削除<br>
+│   │   └── <span class="file">graphql.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; # POST /api/graphql - GitHub GraphQL プロキシ<br>
+│   └── <span class="dir">lib/</span><br>
+│       ├── <span class="file">session.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# KV セッション読み書き、Cookie 操作<br>
+│       └── <span class="file">kv-templates.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;# テンプレート CRUD ラッパー<br>
+├── <span class="file">wrangler.toml</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Cloudflare Pages / KV 設定<br>
+└── <span class="file">package.json</span>
+</div>
+
+<h3>実装ステップ</h3>
+<ol class="phase-list">
+<li class="phase-item">
+<span class="phase-number">1</span>
+<div class="phase-title">認証基盤（1〜2 日）</div>
+<div class="phase-desc">GitHub OAuth App を作成し、Cloudflare Pages Functions で認証フローとセッション管理を実装します。</div>
+<ul class="phase-tasks">
+<li>GitHub で OAuth App を作成（Homepage URL / Callback URL は Pages のドメイン）</li>
+<li>Astro + Cloudflare Pages プロジェクトを初期化（<code>@astrojs/cloudflare</code>）</li>
+<li><code>wrangler.toml</code> で KV ネームスペースをバインド</li>
+<li>Pages Functions で <code>/api/auth</code>、<code>/api/callback</code>、<code>/api/logout</code> を実装</li>
+<li>セッション管理（KV + Cookie）を実装</li>
+</ul>
+</li>
+<li class="phase-item">
+<span class="phase-number">2</span>
+<div class="phase-title">GitHub API 連携（1〜2 日）</div>
+<div class="phase-desc">GraphQL プロキシを構築し、プロジェクト一覧の取得と複製を手動テストで確認します。</div>
+<ul class="phase-tasks">
+<li><code>/api/graphql</code> プロキシエンドポイントを実装</li>
+<li>フロントエンドから自分のプロジェクト一覧を取得できることを確認</li>
+<li><code>copyProjectV2</code> Mutation を呼び出し、手動テストで複製できることを確認</li>
+</ul>
+</li>
+<li class="phase-item">
+<span class="phase-number">3</span>
+<div class="phase-title">テンプレート管理 UI（2〜3 日）</div>
+<div class="phase-desc">テンプレートの登録・一覧・複製フローを UI として実装します。</div>
+<ul class="phase-tasks">
+<li><strong>登録画面</strong>（<code>/templates/new</code>）：自分の Projects v2 一覧をプルダウンで表示 → 選んで KV に保存</li>
+<li><strong>ダッシュボード</strong>（<code>/</code>）：KV に保存したテンプレート一覧を表示。各テンプレートに「複製」ボタンを配置</li>
+<li><strong>複製フロー</strong>：ボタン → モーダルで新規プロジェクト名入力 → <code>copyProjectV2</code> 実行 → 完了後に新規プロジェクトの URL を表示</li>
+</ul>
+</li>
+<li class="phase-item">
+<span class="phase-number">4</span>
+<div class="phase-title">Polish（1 日）</div>
+<div class="phase-desc">エラーハンドリングと UI の完成度を高めます。</div>
+<ul class="phase-tasks">
+<li>エラーハンドリング（GitHub API レートリミット、権限不足など）</li>
+<li>ローディング状態、空状態の UI</li>
+<li>レスポンシブ対応</li>
+</ul>
+</li>
+</ol>
+</section>
+
+<hr class="section-rule">
+
+<section>
+<h2>Part 2: Mercury Editor Desktop 統合</h2>
+
+<h3>方向性の選択肢</h3>
+<p>
+エディタに Projects 機能を組み込むアプローチとして、以下の 3 パターンがあります。
+</p>
+
+<table class="approach-table">
+<thead>
+<tr><th>パターン</th><th>概要</th><th>工数</th><th>推奨度</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A. サイドパネル型</strong></td>
+<td>エディタの右側に Projects 管理パネルを常駐させ、プロジェクトの閲覧・編集・複製を行う</td>
+<td>中</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td><strong>B. ドキュメント連携型</strong></td>
+<td>Markdown 内に <code>[[gh-project:xxx]]</code> 構文を埋め込み、エディタ上でインライン編集</td>
+<td>高</td>
+<td>★★☆</td>
+</tr>
+<tr>
+<td><strong>C. ハイブリッド型</strong></td>
+<td>A のサイドパネル + B のドキュメント連携を両立</td>
+<td>高</td>
+<td>★★★</td>
+</tr>
+</tbody>
+</table>
+
+<div class="info-box">
+<div class="info-box-title">推奨アプローチ</div>
+<p style="margin-bottom:0.3em">
+<strong>C（ハイブリッド型）のフェーズ分け実装</strong>です。まず A で基盤を作り、B は後から追加する形が現実的です。
+</p>
+</div>
+
+<h3>推奨アーキテクチャ（Tauri ネイティブ連携）</h3>
+<p>
+Mercury Editor が Tauri アプリなので、GitHub API 連携は <strong>Rust バックエンド（Tauri Commands）</strong> で行うのが最適です。
+</p>
+
+<div class="card">
+<pre style="margin:0;background:transparent;padding:0;color:var(--ink-secondary);">┌────────────────────────────────────────┐
+│           React Frontend                │
+│  ┌──────────┐  ┌─────────────────────┐ │
+│  │ Markdown │  │ GitHub Projects     │ │
+│  │ Editor   │  │ Side Panel / Modal  │ │
+│  │          │  │ (Project / Item CRUD)│ │
+│  └──────────┘  └─────────────────────┘ │
+│              invoke()                   │
+├─────────────────────────────────────────┤
+│         Tauri Rust Backend              │
+│  ┌──────────────────────────────────┐  │
+│  │ GitHub GraphQL Client (reqwest)  │  │
+│  │ Token Store (keyring / store)    │  │
+│  │ Commands: get_projects,            │  │
+│  │   update_item, add_item, etc.    │  │
+│  └──────────────────────────────────┘  │
+└─────────────────────────────────────────┘
+            ↓ HTTPS
+        GitHub GraphQL API</pre>
+</div>
+
+<h3>Rust 側（Tauri Commands）で実装する機能</h3>
+<table>
+<thead>
+<tr><th>コマンド</th><th>役割</th></tr>
+</thead>
+<tbody>
+<tr><td><code>get_user_projects()</code></td><td>ユーザーの Projects v2 一覧を取得</td></tr>
+<tr><td><code>get_project_items(project_id)</code></td><td>プロジェクト内アイテム一覧（Draft Issues / Issue / PR）を取得</td></tr>
+<tr><td><code>update_item_field(...)</code></td><td>カスタムフィールド値を更新</td></tr>
+<tr><td><code>add_draft_issue(project_id, title, body)</code></td><td>Draft Issue をプロジェクトに追加</td></tr>
+<tr><td><code>delete_item(project_id, item_id)</code></td><td>アイテムをプロジェクトから削除</td></tr>
+<tr><td><code>copy_project(template_id, owner_id, title)</code></td><td>テンプレート複製（Part 1 のツールと連携）</td></tr>
+<tr><td><code>set_github_token(token)</code> / <code>get_github_token()</code></td><td>PAT の保存・取得</td></tr>
+</tbody>
+</table>
+
+<h3>認証方式の選定</h3>
+<p>
+Tauri デスクトップアプリでは、以下の 2 方式が現実的です。
+</p>
+
+<table>
+<thead>
+<tr><th>方式</th><th>メリット</th><th>デメリット</th><th>推奨</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Personal Access Token (PAT) 手動入力</strong></td>
+<td>実装がシンプル、Device Flow 不要</td>
+<td>ユーザーが GitHub サイトで手動発行が必要</td>
+<td>MVP に最適</td>
+</tr>
+<tr>
+<td><strong>GitHub OAuth Device Flow</strong></td>
+<td>UX が自然、スコープ制御可能</td>
+<td>実装がやや複雑</td>
+<td>本番化時に移行</td>
+</tr>
+</tbody>
+</table>
+
+<div class="info-box">
+<div class="info-box-title">MVP での推奨</div>
+<p style="margin-bottom:0">
+<strong>PAT 入力方式</strong>を採用し、設定画面で Token を保存（Tauri の secure store または OS キーチェーン）するのが最短です。
+</p>
+</div>
+
+<h3>フロントエンド UI 設計</h3>
+
+<h4>1. サイドパネル（Resizable）</h4>
+<div class="card">
+<pre style="margin:0;background:transparent;padding:0;color:var(--ink-secondary);">┌────────────────┬────────────────────────┬──────────────┐
+│   File Tree    │    Markdown Editor       │  GH Projects │
+│                │                        │  Side Panel  │
+│                │                        │ ┌──────────┐ │
+│                │                        │ │ Project  │ │
+│                │                        │ │ Selector│ │
+│                │                        │ ├──────────┤ │
+│                │                        │ │ Items    │ │
+│                │                        │ │ Table    │ │
+│                │                        │ │ - Title  │ │
+│                │                        │ │ - Status │ │
+│                │                        │ │ - Priority│ │
+│                │                        │ ├──────────┤ │
+│                │                        │ │ [+ Add]  │ │
+│                │                        │ │ [Copy]   │ │
+│                │                        │ └──────────┘ │
+└────────────────┴────────────────────────┴──────────────┘</pre>
+</div>
+<ul>
+<li><code>react-resizable-panels</code> などで実装</li>
+<li>既存の TailwindCSS テーマカラーを継承</li>
+<li>アイテム一覧はテーブル形式（GitHub Projects の Table View に近い UI）</li>
+</ul>
+
+<h4>2. インライン連携（Markdown 拡張）</h4>
+<p>
+以下のような構文を Markdown 内でサポートします。
+</p>
+<pre><code>## 今日のタスク
+
+- [[gh-project-item:PVTI_xxx]] バグ修正
+- [[gh-project-item:PVTI_yyy]] ドキュメント更新</code></pre>
+<p>
+エディタのプレビュー / エディットモードで以下を実現します。
+</p>
+<ul>
+<li><code>[[gh-project-item:...]]</code> を認識して、対応するアイテムのカードをインライン表示</li>
+<li>カード上でステータス（Status）や優先度（Priority）をプルダウン変更</li>
+<li>クリックで GitHub 上の該当ページを開く</li>
+</ul>
+
+<h3>推奨ファイル構成</h3>
+<div class="file-tree">
+<span class="dir">src/</span><br>
+├── <span class="dir">components/</span><br>
+│   ├── <span class="dir">github-projects/</span><br>
+│   │   ├── <span class="file">ProjectSelector.tsx</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# プロジェクト選択プルダウン<br>
+│   │   ├── <span class="file">ProjectItemTable.tsx</span>&nbsp;&nbsp;&nbsp;# アイテム一覧テーブル<br>
+│   │   ├── <span class="file">ItemDetailModal.tsx</span>&nbsp;&nbsp;&nbsp;&nbsp;# アイテム詳細編集モーダル<br>
+│   │   ├── <span class="file">AddItemModal.tsx</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Draft Issue 追加モーダル<br>
+│   │   ├── <span class="file">InlineProjectCard.tsx</span>&nbsp;&nbsp;# Markdown インラインカード<br>
+│   │   └── <span class="file">ProjectSidePanel.tsx</span>&nbsp;&nbsp;&nbsp;# サイドパネル統合コンポーネント<br>
+│   └─ <span class="dir">editor/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 既存エディタコンポーネント<br>
+├── <span class="dir">lib/</span><br>
+│   ├── <span class="file">github-api.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Tauri invoke ラッパー<br>
+│   └── <span class="file">markdown-gh-plugin.ts</span>&nbsp;&nbsp;&nbsp;# [[gh-project-item:...]] 構文パーサー<br>
+└── <span class="dir">pages/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 既存ページ<br>
+<br>
+<span class="dir">src-tauri/</span><br>
+├── <span class="dir">src/</span><br>
+│   ├── <span class="dir">github/</span><br>
+│   │   ├── <span class="file">client.rs</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# GraphQL API クライアント（reqwest）<br>
+│   │   ├── <span class="file">queries.rs</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# GraphQL クエリ文字列<br>
+│   │   └── <span class="file">commands.rs</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Tauri Commands<br>
+│   ├── <span class="file">main.rs</span><br>
+│   └─ <span class="file">lib.rs</span><br>
+└── <span class="file">Cargo.toml</span>
+</div>
+
+<h3>実装ステップ</h3>
+<ol class="phase-list">
+<li class="phase-item">
+<span class="phase-number">1</span>
+<div class="phase-title">Rust 基盤と認証（2〜3 日）</div>
+<div class="phase-desc">Tauri Commands と GraphQL クライアントを構築し、PAT 認証を実装します。</div>
+<ul class="phase-tasks">
+<li><code>src-tauri/Cargo.toml</code> に <code>reqwest</code>、<code>serde</code>、<code>tokio</code> を追加</li>
+<li><code>src-tauri/src/github/</code> モジュールを新設（<code>client.rs</code>、<code>queries.rs</code>、<code>commands.rs</code>）</li>
+<li>設定画面（React）に PAT 入力欄を追加</li>
+<li>Token を Tauri Store / OS キーチェーンに保存</li>
+</ul>
+</li>
+<li class="phase-item">
+<span class="phase-number">2</span>
+<div class="phase-title">サイドパネル UI（3〜4 日）</div>
+<div class="phase-desc">Resizable なサイドパネルと、アイテム一覧・編集 UI を実装します。</div>
+<ul class="phase-tasks">
+<li><code>src/components/github-projects/</code> を新設</li>
+<li>メインレイアウトにサイドパネルを統合（<code>react-resizable-panels</code>）</li>
+<li>カスタムフィールド編集 UI（Text / Number / Date / Single Select / Iteration）</li>
+<li>Status は GitHub のラベル色を再現したセレクト UI</li>
+</ul>
+</li>
+<li class="phase-item">
+<span class="phase-number">3</span>
+<div class="phase-title">テンプレート機能連携（1〜2 日）</div>
+<div class="phase-desc">Part 1 の Web ツールと連携し、テンプレート複製をエディタ内から実行します。</div>
+<ul class="phase-tasks">
+<li>「テンプレートから複製」ボタンをサイドパネルに追加</li>
+<li><code>copyProjectV2</code> を Tauri Command 経由で実行</li>
+<li>複製後、自動的に新規プロジェクトをサイドパネルで開く</li>
+</ul>
+</li>
+<li class="phase-item">
+<span class="phase-number">4</span>
+<div class="phase-title">Markdown インライン連携（3〜4 日）</div>
+<div class="phase-desc">Markdown 内で Projects アイテムをインライン参照・編集できるようにします。</div>
+<ul class="phase-tasks">
+<li>Markdown パーサーに <code>[[gh-project-item:ID]]</code> 構文を追加</li>
+<li>エディタ内で構文を認識し、インラインカードコンポーネントを描画</li>
+<li>カード上でフィールド値をインライン編集 → Tauri Command 経由で API 更新</li>
+</ul>
+</li>
+</ol>
+</section>
+
+<hr class="section-rule">
+
+<section>
+<h2>GitHub Projects v2 API の重要な制約</h2>
+
+<div class="constraints">
+<div class="constraints-title">API 制約のサマリー</div>
+<ul>
+<li><strong>個人プロジェクトは「テンプレート公式マーク」不可</strong>：<code>markProjectV2AsTemplate</code> は Organization 所有プロジェクトのみ有効です。個人利用ではアプリ側で「雛形リスト」を管理する方式で十分カバーできます。</li>
+<li><strong><code>copyProjectV2</code> のコピー範囲</strong>：Views、Custom Fields、Draft Issues、Workflows（auto-add 除く）は複製されますが、既存の Issues / PR はコピーされません。これはテンプレート用途として望ましい挙動です。</li>
+<li><strong>Views は <code>copyProjectV2</code> 以外で再現不可</strong>：<code>createProjectV2View</code> のような Mutation は存在しません。YAML / JSON テンプレート方式だと Views が再現できないため、「雛形プロジェクト複製型」が現実的な唯一の完全再現手段です。</li>
+<li><strong>フィールド更新の制限</strong>：<code>updateProjectV2ItemFieldValue</code> は text / number / date / single_select / iteration のみ対応です。Assignees / Labels / Milestone は別 Mutation（<code>updateIssue</code> 等）で対応する必要があります。</li>
+<li><strong>OAuth Scope</strong>：個人所有の Projects v2 を作するには <code>project</code> scope（または同等の組み合わせ）が必要です。OAuth App / PAT 作成時に適切に設定してください。</li>
+<li><strong>レートリミットに注意</strong>：一覧取得時はページネーション（<code>first: 100</code>）を徹底し、不要なリクエストを減らす設計にしてください。</li>
+</ul>
+</div>
+</section>
+
+<section>
+<div class="card card-raised">
+<h4>まとめ</h4>
+<p>
+本プランでは、<strong>Web テンプレート管理ツール（Astro + Cloudflare）</strong>と<strong>Mercury Editor Desktop 統合（Tauri + React）</strong>の 2 軸で、GitHub Projects v2 を一貫して管理・編集できる環境を構築します。
+</p>
+<p style="margin-bottom:0">
+Web ツールは約 1 週間、Mercury Editor 統合は約 2 週間程度で MVP をリリース可能です。特定のフェーズ（Rust 側 GraphQL クライアント実装、React のサイドパネル UI 設計など）について、さらに詳細なコードレベルの設計が必要であれば、該当フェーズを深掘りしてください。
+</p>
+</div>
+</section>
+
+</main>
+
+</body>
+</html>

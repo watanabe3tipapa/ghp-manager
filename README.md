@@ -171,6 +171,13 @@ oauth:<state>                      -> { next }                           (TTL 10
 - Cloudflare KV は結果整合性のため、書き込み直後にページを再読み込みすると最大 60 秒ほど古い一覧が表示されることがあります。操作後の画面には API レスポンスを即時反映します。
 - GitHub Enterprise Server は対象外です。
 
+## ドキュメント
+
+実装プラン書は [docs/README.md](docs/README.md) にまとめています。単体で開ける静的 HTML です。
+
+- [Web テンプレート管理ツール実装プラン](docs/plans/web-template-manager.html)
+- [エディタ統合ツール実装プラン](docs/plans/editor-integration.html)（Web ツール版を含む上位版）
+
 ## Mercury Editor Desktop との関係
 
 Mercury Editor Desktop v0.6.0 の GitHub Projects パネルとは独立して動作します。Mercury 側は OS キーチェーンに保存した PAT を使い、このツールとは実行時依存を持ちません。`mercury-projects-template/v1` JSON の入出力に対応しているため、テンプレート台帳を相互に移行できます。

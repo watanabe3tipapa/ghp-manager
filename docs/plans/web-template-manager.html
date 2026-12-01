@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub Projects テンプレート管理ツール 実装プラン</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --ink: #1f2328;
+  --ink-secondary: #424a53;
+  --muted: #656d76;
+  --accent: #0969da;
+  --accent-weak: color-mix(in oklab, var(--accent) 10%, var(--surface));
+  --accent-strong: #0550ae;
+  --success: #1a7f37;
+  --warning: #9a6700;
+  --line: color-mix(in oklab, var(--ink) 8%, transparent);
+  --line-strong: color-mix(in oklab, var(--ink) 16%, transparent);
+  --hero-bg: #0d1117;
+  --hero-ink: #f0f6fc;
+  --hero-muted: #8b949e;
+  --step-0: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
+  --step-1: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+  --step-2: clamp(1.25rem, 1.1rem + 0.8vw, 1.75rem);
+  --step-3: clamp(1.75rem, 1.4rem + 1.8vw, 2.75rem);
+  --step-4: clamp(2.25rem, 1.7rem + 2.8vw, 3.75rem);
+  --space: clamp(1rem, 0.85rem + 0.75vw, 1.5rem);
+  --radius: 12px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(31, 35, 40, 0.04), 0 8px 24px -10px rgba(31, 35, 40, 0.15);
+  --shadow-raised: 0 1px 2px rgba(31, 35, 40, 0.04), 0 12px 36px -12px rgba(31, 35, 40, 0.22);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --motion: 1;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  font-size: var(--step-0);
+  line-height: 1.85;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hero */
+.hero {
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+  padding: calc(var(--space) * 4) calc(var(--space) * 1.5) calc(var(--space) * 3);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 40%, rgba(9, 105, 218, 0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 80% 20%, rgba(26, 127, 55, 0.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.hero-inner {
+  max-width: 780px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+.hero-eyebrow {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: calc(var(--space) * 0.75);
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.hero-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+
+.hero h1 {
+  font-size: var(--step-4);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin-bottom: calc(var(--space) * 1);
+  font-feature-settings: "palt";
+}
+
+.hero-summary {
+  font-size: var(--step-1);
+  color: var(--hero-muted);
+  line-height: 1.75;
+  max-width: 600px;
+}
+
+.hero-meta {
+  margin-top: calc(var(--space) * 1.5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.35em 0.85em;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  color: var(--hero-muted);
+}
+
+.tag.accent {
+  background: rgba(9, 105, 218, 0.15);
+  border-color: rgba(9, 105, 218, 0.25);
+  color: #58a6ff;
+}
+
+/* Layout */
+.container {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: calc(var(--space) * 2.5) calc(var(--space) * 1.5);
+}
+
+section {
+  margin-bottom: calc(var(--space) * 3);
+}
+
+section:last-child {
+  margin-bottom: 0;
+}
+
+h2 {
+  font-size: var(--step-3);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  margin-bottom: calc(var(--space) * 1);
+  color: var(--ink);
+  font-feature-settings: "palt";
+}
+
+h3 {
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: calc(var(--space) * 1.75);
+  margin-bottom: calc(var(--space) * 0.6);
+  color: var(--ink);
+  font-feature-settings: "palt";
+}
+
+h4 {
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.4;
+  margin-top: calc(var(--space) * 1.25);
+  margin-bottom: calc(var(--space) * 0.4);
+  color: var(--ink-secondary);
+}
+
+p {
+  margin-bottom: calc(var(--space) * 0.75);
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 1.25);
+  margin-bottom: calc(var(--space) * 1);
+  box-shadow: var(--shadow);
+}
+
+.card-raised {
+  box-shadow: var(--shadow-raised);
+  border-color: var(--line-strong);
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  margin: calc(var(--space) * 1) 0 calc(var(--space) * 1.25);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+th, td {
+  padding: 0.75em 1em;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+th {
+  background: var(--bg);
+  font-weight: 700;
+  color: var(--ink-secondary);
+  font-size: 0.85em;
+  letter-spacing: 0.02em;
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+tr:hover td {
+  background: var(--accent-weak);
+}
+
+/* Lists */
+ul, ol {
+  padding-left: 1.5em;
+  margin-bottom: calc(var(--space) * 0.75);
+}
+
+li {
+  margin-bottom: 0.4em;
+}
+
+li::marker {
+  color: var(--accent);
+}
+
+/* Phase timeline */
+.phase-list {
+  list-style: none;
+  padding: 0;
+  margin: calc(var(--space) * 1) 0;
+}
+
+.phase-item {
+  position: relative;
+  padding-left: calc(var(--space) * 2.2);
+  padding-bottom: calc(var(--space) * 1.25);
+  border-left: 2px solid var(--line);
+  margin-left: 0.6rem;
+}
+
+.phase-item:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.phase-number {
+  position: absolute;
+  left: -0.85rem;
+  top: -0.1rem;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 0 0 4px var(--bg);
+}
+
+.phase-title {
+  font-weight: 700;
+  font-size: var(--step-1);
+  color: var(--ink);
+  margin-bottom: 0.3em;
+  font-feature-settings: "palt";
+}
+
+.phase-desc {
+  color: var(--ink-secondary);
+  font-size: 0.95em;
+}
+
+.phase-tasks {
+  margin-top: 0.6em;
+  padding-left: 1.3em;
+}
+
+.phase-tasks li {
+  margin-bottom: 0.25em;
+  font-size: 0.92em;
+}
+
+/* Code blocks */
+pre {
+  background: #0d1117;
+  color: #c9d1d9;
+  padding: calc(var(--space) * 1);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  font-size: 0.85em;
+  line-height: 1.65;
+  margin: calc(var(--space) * 0.75) 0 calc(var(--space) * 1);
+}
+
+code {
+  font-family: "SFMono-Regular", "Fira Code", "Consolas", monospace;
+}
+
+p code, li code, td code {
+  background: var(--accent-weak);
+  color: var(--accent-strong);
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.88em;
+  font-weight: 600;
+}
+
+pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+  font-weight: 400;
+}
+
+/* Constraints box */
+.constraints {
+  background: #fff8c5;
+  border: 1px solid #d4a72c;
+  border-radius: var(--radius-sm);
+  padding: calc(var(--space) * 0.9) calc(var(--space) * 1.1);
+  margin: calc(var(--space) * 1) 0;
+}
+
+.constraints-title {
+  font-weight: 700;
+  color: var(--warning);
+  font-size: 0.9em;
+  margin-bottom: 0.4em;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.constraints ul {
+  margin: 0;
+  padding-left: 1.3em;
+  font-size: 0.92em;
+  color: var(--ink-secondary);
+}
+
+/* File tree */
+.file-tree {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: calc(var(--space) * 0.9) calc(var(--space) * 1.1);
+  font-size: 0.88em;
+  line-height: 1.7;
+  margin: calc(var(--space) * 0.75) 0 calc(var(--space) * 1);
+  font-family: "SFMono-Regular", "Fira Code", "Consolas", monospace;
+  color: var(--ink-secondary);
+}
+
+.file-tree .dir {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.file-tree .file {
+  color: var(--muted);
+}
+
+/* Section divider */
+.section-rule {
+  border: 0;
+  height: 1px;
+  background: var(--line-strong);
+  margin: calc(var(--space) * 2.5) 0 calc(var(--space) * 2);
+}
+
+/* Print */
+@media print {
+  body { background: #fff; }
+  .hero { background: #1f2328 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .card, table { box-shadow: none; }
+  .no-print { display: none; }
+}
+
+@page {
+  size: A4;
+  margin: 16mm;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* Mobile */
+@media (max-width: 520px) {
+  .hero { padding: calc(var(--space) * 2.5) var(--space) calc(var(--space) * 2); }
+  .container { padding: calc(var(--space) * 1.5) var(--space); }
+  th, td { padding: 0.6em 0.75em; font-size: 0.88em; }
+  .phase-item { padding-left: calc(var(--space) * 1.8); }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow">実装プラン書</div>
+    <h1>GitHub Projects テンプレート管理・再利用ツール</h1>
+    <p class="hero-summary">
+      GitHub Projects v2 のテンプレートを「作成・保存・再利用」しやすくする、個人利用向け Web ツールの実装プラン。Astro と Cloudflare を活用し、GitHub GraphQL API を通じてプロジェクトの複製をワンクリックで実現します。
+    </p>
+    <div class="hero-meta">
+      <span class="tag accent">Astro</span>
+      <span class="tag accent">Cloudflare Pages</span>
+      <span class="tag">GitHub Projects v2</span>
+      <span class="tag">個人利用</span>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+<section>
+<h2>設計方針：雛形プロジェクト複製型</h2>
+<p>
+GitHub Projects v2 には <code>copyProjectV2</code> という強力な GraphQL Mutation が用意されています。これを利用すると、Views（ボード / テーブル / ロードマップ）、Custom Fields、Draft Issues、Workflows（auto-add を除く）を完全に複製できます。
+</p>
+<p>
+一方、個人所有のプロジェクトは <code>markProjectV2AsTemplate</code>（Organization 限定）が使えないため、アプリ側で「テンプレートとして扱う雛形プロジェクト」を管理する方式が最も確実です。
+</p>
+
+<div class="card card-raised">
+<h4>ワークフロー概要</h4>
+<ol>
+<li><strong>テンプレート作成</strong>：いつも通り GitHub Projects v2 で「完璧な雛形プロジェクト」を 1 つ作成する</li>
+<li><strong>テンプレート保存</strong>：Web ツールにそのプロジェクトの URL / ID を登録（Cloudflare KV にメタデータ保存）</li>
+<li><strong>テンプレート再利用</strong>：ツール上で雛形を選び、新規プロジェクト名を入力してワンクリック複製（<code>copyProjectV2</code>）</li>
+</ol>
+</div>
+</section>
+
+<hr class="section-rule">
+
+<section>
+<h2>アーキテクチャ</h2>
+
+<table>
+<thead>
+<tr><th>層</th><th>技術</th><th>役割</th></tr>
+</thead>
+<tbody>
+<tr><td>フロントエンド</td><td>Astro + React（または Vue / Svelte）</td><td>UI レンダリング、インタラクション</td></tr>
+<tr><td>デプロイ</td><td>Cloudflare Pages</td><td>ホスティング、Edge 配信</td></tr>
+<tr><td>API</td><td>Cloudflare Pages Functions（<code>/api/*</code>）</td><td>GitHub OAuth、GraphQL プロキシ、セッション管理</td></tr>
+<tr><td>データ永続化</td><td>Cloudflare KV</td><td>テンプレートメタデータ、ユーザーセッション</td></tr>
+<tr><td>外部 API</td><td>GitHub GraphQL API</td><td><code>copyProjectV2</code>、<code>createProjectV2</code>、プロジェクト一覧取得</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>認証・データフロー</h2>
+
+<h3>1. GitHub OAuth（Pages Functions）</h3>
+<ul>
+<li><strong>エンドポイント</strong>：<code>/api/auth/github</code>、<code>/api/callback</code>、<code>/api/logout</code></li>
+<li><strong>Scope</strong>：<code>repo</code>、<code>read:user</code>、<code>project</code>（個人プロジェクトの読み書き・複製に必要）</li>
+<li><strong>セッション管理</strong>：OAuth で取得したアクセストークンをランダムなセッション ID と紐付けて KV に保存。クライアントには <code>HttpOnly; Secure; SameSite=Strict</code> な Cookie のみ発行。トークンはブラウザに露出させません。</li>
+</ul>
+
+<h3>2. GraphQL プロキシ（<code>/api/graphql</code>）</h3>
+<p>
+フロントエンドからの GraphQL リクエストを受け、Pages Functions 内で Cookie のセッション ID からトークンを復元し、GitHub GraphQL API に中継します。これにより、<strong>GitHub Token をクライアントに出す必要がなく</strong>、CORS 問題も回できます。
+</p>
+</section>
+
+<section>
+<h2>テンプレート管理の仕組み</h2>
+
+<h3>KV データ構造（例）</h3>
+<pre><code>// キー: templates:{github_user_id}
+// 値: テンプレート配列
+[
+  {
+    "id": "tmpl_xxxxxxxx",
+    "projectId": "PVT_xxxxxxxxx",
+    "title": "Sprint Planning テンプレート",
+    "description": "週次スプリント用。Status / Priority / Story Points 付き",
+    "ownerId": "U_xxxxxxxxx",
+    "createdAt": "2026-11-20T00:00:00Z"
+  }
+]</code></pre>
+
+<h3>主要な GraphQL 操作</h3>
+
+<h4>テンプレート複製（再利用時）</h4>
+<pre><code>mutation CopyProject($input: CopyProjectV2Input!) {
+  copyProjectV2(input: $input) {
+    projectV2 {
+      id
+      url
+      title
+    }
+  }
+}
+
+# variables:
+# {
+#   projectId: "PVT_xxx",
+#   ownerId: "U_xxx",
+#   title: "新規プロジェクト",
+#   includeDraftIssues: true
+# }</code></pre>
+
+<h4>テンプレート候補の取得（登録時に自分のプロジェクトを選ぶ）</h4>
+<pre><code>query UserProjects($login: String!) {
+  user(login: $login) {
+    projectsV2(first: 100) {
+      nodes {
+        id
+        title
+        url
+        closed
+      }
+    }
+  }
+}</code></pre>
+</section>
+
+<section>
+<h2>推奨ファイル構成</h2>
+
+<div class="file-tree">
+<span class="dir">/</span><br>
+├── <span class="dir">src/</span><br>
+│   ├── <span class="dir">pages/</span><br>
+│   │   ├── <span class="file">index.astro</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# ダッシュボード（テンプレート一覧・新規生成）<br>
+│   │   ├── <span class="dir">templates/</span><br>
+│   │   │   └── <span class="file">new.astro</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# テンプレート登録（既存プロジェクトを選んで登録）<br>
+│   │   └── <span class="file">settings.astro</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 設定・ログアウト<br>
+│   ├── <span class="dir">components/</span><br>
+│   │   ├── <span class="file">TemplateList.tsx</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# テンプレート一覧カード<br>
+│   │   ├── <span class="file">TemplateForm.tsx</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 新規テンプレート登録フォーム<br>
+│   │   └── <span class="file">ProjectCopyModal.tsx</span>&nbsp;&nbsp;# プロジェクト複製モーダル（タイトル入力→実行）<br>
+│   └── <span class="dir">lib/</span><br>
+│       └── <span class="file">github-client.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# /api/graphql へのフロント用 fetch ラッパー<br>
+├── <span class="dir">functions/</span><br>
+│   ├── <span class="dir">api/</span><br>
+│   │   ├── <span class="file">auth.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# GET /api/auth - GitHub OAuth 開始<br>
+│   │   ├── <span class="file">callback.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# GET /api/callback - コールバック処理・セッション発行<br>
+│   │   ├── <span class="file">logout.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# POST /api/logout - セッション削除<br>
+│   │   └── <span class="file">graphql.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; # POST /api/graphql - GitHub GraphQL プロキシ<br>
+│   └── <span class="dir">lib/</span><br>
+│       ├── <span class="file">session.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# KV セッション読み書き、Cookie 操作<br>
+│       └── <span class="file">kv-templates.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;# テンプレート CRUD ラッパー<br>
+├── <span class="file">wrangler.toml</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Cloudflare Pages / KV 設定<br>
+└── <span class="file">package.json</span>
+</div>
+</section>
+
+<hr class="section-rule">
+
+<section>
+<h2>実装ステップ</h2>
+
+<ol class="phase-list">
+<li class="phase-item">
+<span class="phase-number">1</span>
+<div class="phase-title">認証基盤（1〜2 日）</div>
+<div class="phase-desc">GitHub OAuth App を作成し、Cloudflare Pages Functions で認証フローとセッション管理を実装します。</div>
+<ul class="phase-tasks">
+<li>GitHub で OAuth App を作成（Homepage URL / Callback URL は Pages のドメイン）</li>
+<li>Astro + Cloudflare Pages プロジェクトを初期化（<code>@astrojs/cloudflare</code>）</li>
+<li><code>wrangler.toml</code> で KV ネームスペースをバインド</li>
+<li>Pages Functions で <code>/api/auth</code>、<code>/api/callback</code>、<code>/api/logout</code> を実装</li>
+<li>セッション管理（KV + Cookie）を実装</li>
+</ul>
+</li>
+
+<li class="phase-item">
+<span class="phase-number">2</span>
+<div class="phase-title">GitHub API 連携（1〜2 日）</div>
+<div class="phase-desc">GraphQL プロキシを構築し、プロジェクト一覧の取得と複製を手動テストで確認します。</div>
+<ul class="phase-tasks">
+<li><code>/api/graphql</code> プロキシエンドポイントを実装</li>
+<li>フロントエンドから自分のプロジェクト一覧を取得できることを確認</li>
+<li><code>copyProjectV2</code> Mutation を呼び出し、手動テストで複製できることを確認</li>
+</ul>
+</li>
+
+<li class="phase-item">
+<span class="phase-number">3</span>
+<div class="phase-title">テンプレート管理 UI（2〜3 日）</div>
+<div class="phase-desc">テンプレートの登録・一覧・複製フローを UI として実装します。</div>
+<ul class="phase-tasks">
+<li><strong>登録画面</strong>（<code>/templates/new</code>）：自分の Projects v2 一覧をプルダウンで表示 → 選んで KV に保存</li>
+<li><strong>ダッシュボード</strong>（<code>/</code>）：KV に保存したテンプレート一覧を表示。各テンプレートに「複製」ボタンを配置</li>
+<li><strong>複製ロー</strong>：ボタン → モーダルで新規プロジェクト名入力 → <code>copyProjectV2</code> 実行 → 完了後に新規プロジェクトの URL を表示</li>
+</ul>
+</li>
+
+<li class="phase-item">
+<span class="phase-number">4</span>
+<div class="phase-title">Polish（1 日）</div>
+<div class="phase-desc">エラーハンドリングと UI の完成度を高めます。</div>
+<ul class="phase-tasks">
+<li>エラーハンドリング（GitHub API レートリミット、権限不足など）</li>
+<li>ローディング状態、空状態の UI</li>
+<li>レスポンシブ対応</li>
+</ul>
+</li>
+</ol>
+</section>
+
+<section>
+<h2>重要な制約・注意点</h2>
+
+<div class="constraints">
+<div class="constraints-title">制約のサマリー</div>
+<ul>
+<li>個人プロジェクトは「テンプレート公式マーク」不可：<code>markProjectV2AsTemplate</code> は Organization 所有プロジェクトのみ有効です。個人利用ではアプリ側で「雛形リスト」を管理する方式で十分カバーできます。</li>
+<li><code>copyProjectV2</code> のコピー範囲：Views、Custom Fields、Draft Issues、Workflows（auto-add 除く）は複製されますが、既存の Issues / PR はコピーされません。これはテンプレート用途として望ましい挙動です。</li>
+<li>Views は <code>copyProjectV2</code> 以外で再現不可：<code>createProjectV2View</code> のような Mutation は存在しません。YAML / JSON テンプレート方式だと Views が再現できないため、「雛形プロジェクト複製型」が現実的な唯一の完全再現手段です。</li>
+<li>OAuth Scope：個人所有の Projects v2 を操作するには <code>project</code> scope（または同等の組み合わ）が必要です。OAuth App 作成時に適切に設定してください。</li>
+</ul>
+</div>
+</section>
+
+<section>
+<div class="card card-raised">
+<h4>まとめ</h4>
+<p>
+本プランでは、<strong>Astro + Cloudflare Pages Functions + KV + GitHub GraphQL API</strong> の構成で、比較的少ない工数（約 1 週間程度）で MVP をリリースできます。特定のフェーズ（例えば Phase 2 の GraphQL プロキシ実装や、Phase 3 の UI コンポーネント設計）について、さらに詳細なコードレベルの設計が必要であれば、該当フェーズを深掘りしてください。
+</p>
+</div>
+</section>
+
+</main>
+
+</body>
+</html>
