@@ -10,13 +10,14 @@ interface Props {
   template: TemplateRecord;
   onClose: () => void;
   onUpdated: (template: TemplateRecord) => void;
+  demo?: boolean;
 }
 
 interface UpdateResponse {
   template: TemplateRecord;
 }
 
-export function EditTemplateModal({ template, onClose, onUpdated }: Props) {
+export function EditTemplateModal({ template, onClose, onUpdated, demo = false }: Props) {
   const [title, setTitle] = useState(template.title);
   const [description, setDescription] = useState(template.description);
   const [submitting, setSubmitting] = useState(false);
@@ -50,6 +51,17 @@ export function EditTemplateModal({ template, onClose, onUpdated }: Props) {
     setError(null);
 
     try {
+      if (demo) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        onUpdated({
+          ...template,
+          title: trimmed,
+          description: description.trim(),
+        });
+        onClose();
+        return;
+      }
+
       const response = await patchJson<UpdateResponse>(
         `/api/templates?id=${encodeURIComponent(template.id)}`,
         { title: trimmed, description: description.trim() },

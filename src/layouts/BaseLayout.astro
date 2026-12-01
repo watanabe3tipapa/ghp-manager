@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import { isDemoMode } from "../lib/env";
 import type { Viewer } from "../lib/types";
 
 interface Props {
@@ -50,7 +51,10 @@ const pageTitle = title === "ghp-manager" ? title : `${title} | ghp-manager`;
             </span>
           </>
         ) : (
-          <a href="/api/auth">ログイン</a>
+          <>
+            {isDemoMode() && <a href="/demo">デモ</a>}
+            <a href="/api/auth">ログイン</a>
+          </>
         )}
       </nav>
     </header>

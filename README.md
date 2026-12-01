@@ -90,6 +90,15 @@ npm run deploy
 
 「JSON を書き出す」で全テンプレートを `mercury-projects-template/v1` 形式で保存でき、「JSON を読み込む」で追加できます。読み込みは既存の台帳にマージされ、ID またはプロジェクト ID が同じものはスキップされます。
 
+## デモモード
+
+`DEMO_MODE=true` を有効にすると、GitHub ログインなしで `/demo` にサンプルテンプレートを表示できます。
+
+- サンプルデータはブラウザ内のメモリだけに存在し、Cloudflare KV や GitHub API にはアクセスしません。
+- 複製・編集・削除・JSON 入出力は画面内でシミュレートされます（実データは変更されません）。
+- ローカルでは `.dev.vars` に `DEMO_MODE=true` を設定します（`.dev.vars.example` に含まれています）。本番で有効にする場合は `wrangler.jsonc` に `"vars": { "DEMO_MODE": "true" }` を追加してデプロイしてください。
+- `DEMO_MODE` が無効なとき、`/demo` は `/` へリダイレクトします。
+
 ## API
 
 | エンドポイント | メソッド | 内容 |

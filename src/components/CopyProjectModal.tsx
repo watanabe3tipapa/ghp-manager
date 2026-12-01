@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { ApiError, postJson } from "../lib/client-api";
+import { createDemoCopy } from "../lib/demo";
 import { COPY_PROJECT_MUTATION } from "../lib/graphql-operations";
 import type { CopiedProject, TemplateRecord } from "../lib/types";
 
@@ -7,6 +8,7 @@ interface Props {
   template: TemplateRecord;
   onClose: () => void;
   onCopied: (project: CopiedProject) => void;
+  demo?: boolean;
 }
 
 interface CopyResponse {
@@ -17,7 +19,7 @@ interface CopyResponse {
   };
 }
 
-export function CopyProjectModal({ template, onClose, onCopied }: Props) {
+export function CopyProjectModal({ template, onClose, onCopied, demo = false }: Props) {
   const [title, setTitle] = useState(template.title);
   const [includeDraftIssues, setIncludeDraftIssues] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -54,6 +56,14 @@ export function CopyProjectModal({ template, onClose, onCopied }: Props) {
     setError(null);
 
     try {
+      if (demo) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const project = createDemoCopy(template, trimmed);
+        setResult(project);
+        onCopied(project);
+        return;
+      }
+
       const response = await postJson<CopyResponse>("/api/graphql", {
         query: COPY_PROJECT_MUTATION,
         variables: {
@@ -110,13 +120,19 @@ export function CopyProjectModal({ template, onClose, onCopied }: Props) {
         {result ? (
           <div className="modal-body">
             <div className="alert alert-success">
-              「{result.title}」を複製しました。
+              「{result.title}」を複製しました{demo ? "（デモ）" : ""}。
             </div>
-            <p>
-              <a href={result.url} target="_blank" rel="noreferrer">
-                GitHub で新しいプロジェクトを開く
-              </a>
-            </p>
+            {demo ? (
+              <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+                デモのため、実際の GitHub プロジェクトは作成されません。
+              </p>
+            ) : (
+              <p>
+                <a href={result.url} target="_blank" rel="noreferrer">
+                  GitHub で新しいプロジェクトを開く
+                </a>
+              </p>
+            )}
             <div className="form-actions">
               <button type="button" className="btn btn-primary" onClick={onClose}>
                 閉じる

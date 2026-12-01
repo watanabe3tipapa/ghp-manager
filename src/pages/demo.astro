@@ -1,0 +1,22 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Dashboard from "../components/Dashboard";
+import { DEMO_TEMPLATES, DEMO_VIEWER } from "../lib/demo";
+import { isDemoMode } from "../lib/env";
+
+export const prerender = false;
+
+// The demo is opt-in so production deployments do not expose it by accident.
+if (!isDemoMode()) {
+  return Astro.redirect("/");
+}
+---
+
+<BaseLayout title="デモ" viewer={null}>
+  <Dashboard
+    client:load
+    viewer={DEMO_VIEWER}
+    initialTemplates={DEMO_TEMPLATES}
+    demo
+  />
+</BaseLayout>

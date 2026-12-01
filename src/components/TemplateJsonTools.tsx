@@ -1,7 +1,10 @@
 import { useRef, useState } from "react";
 import { ApiError, apiFetch, postJson } from "../lib/client-api";
+import { mergeDemoTemplates } from "../lib/demo";
 import {
   TEMPLATE_FORMAT_VERSION,
+  createTemplateExport,
+  parseTemplateExport,
   type TemplateExport,
 } from "../lib/template-format";
 import type { TemplateRecord } from "../lib/types";
@@ -14,6 +17,9 @@ interface ImportResponse {
 
 interface Props {
   onImported: (result: ImportResponse) => void;
+  demo?: boolean;
+  /** Current ledger, used for in-browser demo export/import. */
+  templates?: TemplateRecord[];
 }
 
 const exportFileName = (): string => {
@@ -21,7 +27,11 @@ const exportFileName = (): string => {
   return `ghp-manager-templates-${date}.json`;
 };
 
-export function TemplateJsonTools({ onImported }: Props) {
+export function TemplateJsonTools({
+  onImported,
+  demo = false,
+  templates = [],
+}: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"export" | "import" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +40,9 @@ export function TemplateJsonTools({ onImported }: Props) {
     setBusy("export");
     setError(null);
     try {
-      const payload = await apiFetch<TemplateExport>("/api/templates/export");
+      const payload = demo
+        ? createTemplateExport(templates)
+        : await apiFetch<TemplateExport>("/api/templates/export");
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
         type: "application/json",
       });
@@ -59,6 +71,20 @@ export function TemplateJsonTools({ onImported }: Props) {
     try {
       const text = await file.text();
       const parsed: unknown = JSON.parse(text);
+
+      if (demo) {
+        const payload = parseTemplateExport(parsed);
+        if (!payload) {
+          throw new ApiError({
+            kind: "bad_request",
+            message:
+              "mercury-projects-template/v1 形式の JSON を指定してください",
+          });
+        }
+        onImported(mergeDemoTemplates(templates, payload.templates));
+        return;
+      }
+
       const result = await postJson<ImportResponse>(
         "/api/templates/import",
         parsed,
@@ -85,6 +111,7 @@ export function TemplateJsonTools({ onImported }: Props) {
         <p>
           <code>{TEMPLATE_FORMAT_VERSION}</code> 形式で書き出し・読み込みできます。
           読み込みは既存のテンプレートに追加され、重複はスキップされます。
+          {demo && " デモではブラウザ内だけで動作します。"}
         </p>
         {error && <div className="alert alert-error">{error}</div>}
       </div>

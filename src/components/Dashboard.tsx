@@ -8,6 +8,8 @@ import { TemplateJsonTools } from "./TemplateJsonTools";
 interface Props {
   viewer: Viewer;
   initialTemplates: TemplateRecord[];
+  /** Enables the in-memory demo: no GitHub API or KV writes. */
+  demo?: boolean;
 }
 
 interface Banner {
@@ -23,7 +25,7 @@ const formatDate = (value: string): string => {
   return new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium" }).format(date);
 };
 
-export function Dashboard({ viewer, initialTemplates }: Props) {
+export function Dashboard({ viewer, initialTemplates, demo = false }: Props) {
   const [templates, setTemplates] = useState(initialTemplates);
   const [copyTarget, setCopyTarget] = useState<TemplateRecord | null>(null);
   const [editTarget, setEditTarget] = useState<TemplateRecord | null>(null);
@@ -35,6 +37,17 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
       `「${template.title}」をテンプレート一覧から削除しますか？\nGitHub 上のプロジェクトは削除されません。`,
     );
     if (!confirmed) return;
+
+    if (demo) {
+      setTemplates((current) =>
+        current.filter((candidate) => candidate.id !== template.id),
+      );
+      setBanner({
+        kind: "success",
+        message: `「${template.title}」を一覧から削除しました（デモ）`,
+      });
+      return;
+    }
 
     setDeletingId(template.id);
     setBanner(null);
@@ -64,8 +77,10 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
   const handleCopied = (project: CopiedProject) => {
     setBanner({
       kind: "success",
-      message: `「${project.title}」を複製しました`,
-      url: project.url,
+      message: demo
+        ? `「${project.title}」を複製しました（デモ）`
+        : `「${project.title}」を複製しました`,
+      url: demo ? undefined : project.url,
     });
     setCopyTarget(null);
   };
@@ -96,16 +111,30 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
 
   return (
     <>
+      {demo && (
+        <div className="alert alert-info" role="status">
+          <strong>デモモード</strong> — サンプルデータを表示しています。
+          編集内容は保存されず、GitHub API も呼び出しません。
+        </div>
+      )}
+
       <div className="page-header">
         <div>
           <h1>テンプレート</h1>
           <p>
-            @{viewer.login} の雛形プロジェクト {templates.length} 件
+            {demo ? "デモ用のサンプルテンプレート" : `@${viewer.login} の雛形プロジェクト`}{" "}
+            {templates.length} 件
           </p>
         </div>
-        <a className="btn btn-primary" href="/templates/new">
-          ＋ テンプレートを登録
-        </a>
+        {demo ? (
+          <a className="btn" href="/api/auth?next=/templates/new">
+            ログインして登録
+          </a>
+        ) : (
+          <a className="btn btn-primary" href="/templates/new">
+            ＋ テンプレートを登録
+          </a>
+        )}
       </div>
 
       {banner && (
@@ -125,7 +154,11 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
         </div>
       )}
 
-      <TemplateJsonTools onImported={handleImported} />
+      <TemplateJsonTools
+        onImported={handleImported}
+        demo={demo}
+        templates={templates}
+      />
 
       {templates.length === 0 ? (
         <div className="empty-state">
@@ -136,7 +169,7 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
           </p>
           <p style={{ marginTop: "1rem" }}>
             <a className="btn btn-primary" href="/templates/new">
-              最初のテンプレートを登録
+              {demo ? "ログインして登録" : "最初のテンプレートを登録"}
             </a>
           </p>
         </div>
@@ -149,13 +182,17 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
                   <h2>{template.title}</h2>
                   <div className="template-meta">
                     <span>登録 {formatDate(template.createdAt)}</span>
-                    <a
-                      href={template.projectUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      GitHub で開く ↗
-                    </a>
+                    {demo ? (
+                      <span>デモ用サンプル</span>
+                    ) : (
+                      <a
+                        href={template.projectUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        GitHub で開く ↗
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>
@@ -202,6 +239,7 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
           template={copyTarget}
           onClose={() => setCopyTarget(null)}
           onCopied={handleCopied}
+          demo={demo}
         />
       )}
 
@@ -210,6 +248,7 @@ export function Dashboard({ viewer, initialTemplates }: Props) {
           template={editTarget}
           onClose={() => setEditTarget(null)}
           onUpdated={handleUpdated}
+          demo={demo}
         />
       )}
     </>

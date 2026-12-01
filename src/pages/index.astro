@@ -1,7 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Dashboard from "../components/Dashboard";
-import { isOAuthConfigured } from "../lib/env";
+import { isDemoMode, isOAuthConfigured } from "../lib/env";
 import { getSession } from "../lib/session";
 import { listTemplates } from "../lib/templates";
 
@@ -10,6 +10,7 @@ export const prerender = false;
 const session = await getSession(Astro.request);
 const templates = session ? await listTemplates(session.viewer.id) : [];
 const configured = isOAuthConfigured();
+const demoEnabled = isDemoMode();
 
 const oauthError = Astro.url.searchParams.get("error");
 const errorMessage =
@@ -53,6 +54,11 @@ const errorMessage =
 
         <div class="hero-actions">
           <a class="btn btn-primary" href="/api/auth">GitHub でログイン</a>
+          {demoEnabled && (
+            <a class="btn" href="/demo">
+              デモを見る
+            </a>
+          )}
           <a
             class="btn"
             href="https://github.com/watanabe3tipapa/ghp-manager"
