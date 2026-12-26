@@ -8,6 +8,9 @@
   "secrets": {
     "required": ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
   },
+  "vars": {
+    "DEMO_MODE": "true"
+  },
   "kv_namespaces": [
     {
       "binding": "TEMPLATES",
