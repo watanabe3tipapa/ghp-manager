@@ -2,6 +2,7 @@
 dist/
 .astro/
 node_modules/
+.archify/
 
 # Wrangler
 .wrangler/
